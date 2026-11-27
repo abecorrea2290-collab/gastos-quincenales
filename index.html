@@ -21,7 +21,7 @@
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.4.0</title>
+<title>Gastos GQ v2.4.1</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -706,7 +706,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 
           <div class="sec">
             <h4 style="margin:0 0 4px">Conciliación bancaria</h4>
-            <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Si el saldo de la app no coincide con tu banco, registra la diferencia (positiva o negativa).</p>
+            <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Si el saldo de la app no coincide con tu banco, registra la diferencia (positiva o negativa). Se suma al saldo de la quincena en curso y pasa con el sobrante.</p>
             <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
               <div class="field" style="width:150px"><label>Diferencia (COP)</label><input class="input num" id="ajuste-amt" type="text" inputmode="numeric" placeholder="150.000 o -50.000" oninput="onAjusteInput(this)"></div>
               <div class="field" style="flex:1;min-width:160px"><label>Descripción</label><input class="input" id="ajuste-nota" placeholder="Comisión bancaria no registrada"></div>
@@ -913,6 +913,11 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='#c07b86', ST_ACTIVO='#7fae9c', ST_PROXIMO='var(--color-neutral-600)';
 
 const CHANGELOG=[
+  { ver:'2.4.1', date:'2026-11-27', changes:[
+    'La nivelación ahora pertenece a la quincena en que se registra y pasa con el sobrante. Antes se sumaba al saldo mostrado de todas las quincenas pero no a lo traspasado, por eso el saldo de cierre y el sobrante siguiente diferían exactamente en la nivelación',
+    'Las nivelaciones existentes se asignan a la quincena de su fecha y los sobrantes se recalculan una vez al abrir la app',
+    'El historial de nivelaciones muestra a qué quincena pertenece cada una',
+  ]},
   { ver:'2.4.0', date:'2026-11-27', changes:[
     'El saldo de la vista mensual ya coincide con lo que pasa al mes siguiente: antes sumaba dos veces el saldo de la primera quincena, porque el sobrante de Q2 es justamente ese saldo',
     'El sobrante sigue a la quincena anterior: si se agrega, edita o borra un gasto después de registrar el siguiente pago, el sobrante se actualiza solo (antes quedaba congelado y el error se arrastraba)',
@@ -1072,6 +1077,30 @@ async function getAjuste(){
 }
 async function _persistAjuste(){
   await setDoc(doc(db,ajusteRef()),{lista:AJUSTE_LISTA,updatedAt:serverTimestamp()});
+}
+// Cada nivelación pertenece a UNA quincena (campo `per`, "y_m_q") y entra en
+// su saldo de cierre, así que viaja con el sobrante como cualquier movimiento.
+// Antes se sumaba al saldo mostrado de TODAS las quincenas pero no al sobrante:
+// el saldo visible y lo traspasado diferían exactamente en la nivelación.
+const perKey=p=>`${p.y}_${p.m}_${p.q}`;
+function perDeKey(k){const[y,m,q]=String(k).split('_').map(Number);return{y,m,q};}
+function ajusteDe(y,m,q){const k=perKey({y,m,q});return AJUSTE_LISTA.reduce((s,e)=>e.per===k?s+e.monto:s,0);}
+// Nivelaciones guardadas antes de v2.4.1 no tienen quincena: se les asigna la
+// de su fecha, o la anterior con ingreso si en esa fecha aún no se había
+// registrado el pago (la app sigue en la quincena anterior hasta entonces).
+async function asignarPeriodoAjustes(){
+  let cambio=false;
+  for(const e of AJUSTE_LISTA){
+    if(e.per) continue;
+    const[fy,fm,fd]=String(e.fecha||'').split('-').map(Number);
+    let p=fy?{y:fy,m:fm-1,q:fd<=15?1:2}:{...ACTIVE};
+    for(let i=0;i<2;i++){
+      if((await getPeriodo(p.y,p.m,p.q)).income>0) break;
+      const pv=prevQ(p.y,p.m,p.q); if(pv.y<MIN_YEAR) break; p=pv;
+    }
+    e.per=perKey(p); cambio=true;
+  }
+  if(cambio) try{ await _persistAjuste(); }catch(e){}
 }
 async function getCats(){
   try{
@@ -1272,6 +1301,7 @@ async function initApp(){
   await Promise.all([getCats(),getAjuste(),getFav(),getPresupuestos()]);
   CP=await getActivePeriodFromDB();
   ACTIVE={...CP};
+  await asignarPeriodoAjustes();   // solo trabaja si hay nivelaciones antiguas
   CY=CP.y;
   viewMode='q';
   sbNav('q');
@@ -1281,12 +1311,12 @@ async function initApp(){
   if(lsGet('gq_fix_'+CY)!=='1'){
     setTimeout(()=>limpiarSobrantesHuerfanos(CY).then(()=>lsSet('gq_fix_'+CY,'1')),3000);
   }
-  // v2.4.0: los sobrantes guardados antes podían haber quedado congelados con
-  // un valor viejo. Se recalculan una vez contra el cierre real.
-  if(lsGet('gq_resync_240')!=='1'){
+  // Los sobrantes guardados antes podían haber quedado congelados con un valor
+  // viejo (v2.4.0) o sin la nivelación (v2.4.1). Se recalculan una vez.
+  if(lsGet('gq_resync_241')!=='1'){
     setTimeout(async()=>{
       const n=await recalcularSobrantes();
-      lsSet('gq_resync_240','1');
+      lsSet('gq_resync_241','1');
       if(n>0){ toast(`${n} sobrante${n!==1?'s':''} ajustado${n!==1?'s':''} al cierre real`); renderPanel(); }
     },3500);
   }
@@ -1351,7 +1381,7 @@ async function prevBalance(y,m,q){
   const d=await getPeriodo(p.y,p.m,p.q);
   if(!d.income || d.income===0) return 0;
   const tIn=d.income+d.transferIn+(d.extraIncome||[]).reduce((a,i)=>a+i.amount,0);
-  return Math.max(0,tIn-(d.items||[]).reduce((a,i)=>a+i.amount,0));
+  return Math.max(0,tIn-(d.items||[]).reduce((a,i)=>a+i.amount,0)+ajusteDe(p.y,p.m,p.q));
 }
 
 // ── TEMA: color de acento ─────────────────────────────────────────────
@@ -1749,8 +1779,8 @@ function buildIncomeSection(data,extra,totalIn){
 // Estructura común de las dos vistas
 function buildPanel(ctx){
   const {data,items,extra,totalIn,totalOut,bal,pct,editable,showIncome,title,periodShort,payLabel,daysLabel,
-         closedShow,closeBtnShow,kicker,trendIn,trendOut,burn,statsExtra}=ctx;
-  const balA=bal+ajusteTotal();
+         closedShow,closeBtnShow,kicker,trendIn,trendOut,burn,statsExtra,aj=0}=ctx;
+  const balA=bal;   // ya incluye la nivelación de este período
   const pctColor=pct>BUDGET_ALERT?'var(--st-cerrado)':pct>BUDGET_WARN?'#c79a6a':'var(--color-accent)';
   const alert=pct>=BUDGET_WARN?`<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:10px;background:color-mix(in srgb, var(--color-accent) 10%, transparent);box-shadow:inset 0 0 0 1px ${pctColor};color:${pctColor};font-size:13px">
       <i class="ph ph-warning-circle" style="font-size:18px"></i>${pct>=BUDGET_ALERT?`Has consumido el ${pct}% de tu presupuesto disponible.`:`Llevas el ${pct}% del presupuesto consumido.`}</div>`:'';
@@ -1779,7 +1809,7 @@ function buildPanel(ctx){
         <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--color-neutral-400)">
           <span>${title}</span>
           <span><span class="num" style="color:var(--color-text)">${fmtPlain(totalOut)}</span> gastado</span>
-          ${ajusteTotal()!==0?`<span>Nivelación <span class="num" style="color:var(--color-accent-300)">${(ajusteTotal()>=0?'+':'−')+fmtPlain(ajusteTotal())}</span></span>`:''}
+          ${aj!==0?`<span>Nivelación <span class="num" style="color:var(--color-accent-300)">${(aj>=0?'+':'−')+fmtPlain(aj)}</span></span>`:''}
         </div>
       </div>
       <div class="hero-r">
@@ -1804,7 +1834,6 @@ function buildPanel(ctx){
         // Lo que se traspasa es el saldo sin nivelación y nunca negativo:
         // decirlo evita que el sobrante siguiente "no cuadre" con esta cifra
         bal<0?'Déficit · no pasa sobrante'
-          :ajusteTotal()!==0?`Pasan ${fmtPlain(bal)} (sin nivelación)`
           :'→ siguiente período','')}
       ${statsExtra||''}
     </section>
@@ -1857,7 +1886,8 @@ async function renderMain(){
   const extra=(data.extraIncome||[]).reduce((a,i)=>a+i.amount,0);
   const totalIn=data.income+data.transferIn+extra;
   const totalOut=items.reduce((a,i)=>a+i.amount,0);
-  const bal=totalIn-totalOut;
+  const aj=ajusteDe(y,m,q);
+  const bal=totalIn-totalOut+aj;
   const pct=totalIn>0?Math.round(totalOut/totalIn*100):0;
 
   const pd=payDate(y,m,q);
@@ -1872,7 +1902,7 @@ async function renderMain(){
   const prevOut=(prevData.items||[]).reduce((a,i)=>a+i.amount,0);
 
   body.innerHTML=buildPanel({
-    data,items,extra,totalIn,totalOut,bal,pct,editable:true,showIncome:true,
+    data,items,extra,totalIn,totalOut,bal,pct,aj,editable:true,showIncome:true,
     title:`${MN[m]} Q${q}`, periodShort:`${MN[m]} Q${q}`,
     payLabel:`${fmtD(pd)}, ${pd.toLocaleDateString('es-CO',{weekday:'long'})}`,
     daysLabel, closedShow:data.closed, closeBtnShow:!data.closed&&data.income>0,
@@ -1885,10 +1915,10 @@ async function renderMain(){
   const ss=document.getElementById('item-sort'); if(ss)ss.value=`${_itemSort.field}-${_itemSort.dir}`;
   renderCatFilter(items);
   refreshItemsTable();
-  updateSidebarBalance(bal+ajusteTotal(),totalOut,pct);
+  updateSidebarBalance(bal,totalOut,pct);
   const animando=_animateNext;
   aplicarAnimacion(body);
-  if(animando) contarCifra(body.querySelector(".hero-num"), bal+ajusteTotal());
+  if(animando) contarCifra(body.querySelector(".hero-num"), bal);
   renderYearBars();
 }
 
@@ -1907,7 +1937,8 @@ async function renderMonthly(){
   // anterior); así el saldo del mes coincide con lo que pasa al siguiente.
   const totalIn=dQ1.income+(dQ1.transferIn||0)+dQ2.income+extra;
   const totalOut=items.reduce((a,i)=>a+i.amount,0);
-  const bal=totalIn-totalOut;
+  const aj=ajusteDe(y,m,1)+ajusteDe(y,m,2);
+  const bal=totalIn-totalOut+aj;
   const pct=totalIn>0?Math.round(totalOut/totalIn*100):0;
 
   const pdQ1=payDate(y,m,1),pdQ2=payDate(y,m,2);
@@ -1921,7 +1952,7 @@ async function renderMonthly(){
   const burn=elapsed>0?`~${fmtPlain(Math.round(totalOut/elapsed))}/día`:'—';
 
   body.innerHTML=buildPanel({
-    data:merged,items,extra,totalIn,totalOut,bal,pct,editable:true,showIncome:false,
+    data:merged,items,extra,totalIn,totalOut,bal,pct,aj,editable:true,showIncome:false,
     title:`${MN[m]} ${y}`, periodShort:`${MN[m]} ${y}`,
     payLabel:`Q1 ${fmtD(pdQ1)} · Q2 ${fmtD(pdQ2)}`,
     daysLabel:'Vista mensual', closedShow:merged.closed, closeBtnShow:false,
@@ -1934,10 +1965,10 @@ async function renderMonthly(){
   const ss=document.getElementById('item-sort'); if(ss)ss.value=`${_itemSort.field}-${_itemSort.dir}`;
   renderCatFilter(items);
   refreshItemsTable();
-  updateSidebarBalance(bal+ajusteTotal(),totalOut,pct);
+  updateSidebarBalance(bal,totalOut,pct);
   const animando=_animateNext;
   aplicarAnimacion(body);
-  if(animando) contarCifra(body.querySelector(".hero-num"), bal+ajusteTotal());
+  if(animando) contarCifra(body.querySelector(".hero-num"), bal);
   renderYearBars();
 }
 
@@ -2234,7 +2265,10 @@ window.renderDash=async function(){
     totalIn+=inc; totalOut+=exp; totalItems+=items.length;
     monthIn[mi]+=inc; monthOut[mi]+=exp;
   });
-  const bal=totalIn-totalOut;
+  // Nivelaciones del año, por mes: forman parte del saldo igual que en el panel
+  const ajMes=new Array(12).fill(0);
+  AJUSTE_LISTA.forEach(e=>{const p=perDeKey(e.per);if(p.y===y)ajMes[p.m]+=e.monto;});
+  const bal=totalIn-totalOut+ajMes.reduce((a,v)=>a+v,0);
 
   const catRows=Object.entries(catTotals).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   const maxCat=catRows.length?catRows[0][1]:1;
@@ -2262,7 +2296,7 @@ window.renderDash=async function(){
       <div style="overflow-x:auto"><table class="table">
         <thead><tr><th style="padding-left:18px">Mes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Neto</th><th style="text-align:right;padding-right:18px">% Uso</th></tr></thead>
         <tbody>${MN.map((name,mi)=>{
-          const b=monthIn[mi]-monthOut[mi];
+          const b=monthIn[mi]-monthOut[mi]+ajMes[mi];
           const p=monthIn[mi]>0?Math.round(monthOut[mi]/monthIn[mi]*100):0;
           return `<tr>
             <td style="padding-left:18px">${name}</td>
@@ -2811,7 +2845,7 @@ function renderAjusteInfo(){
     <div style="display:flex;align-items:center;gap:10px;padding:7px 11px;border-radius:7px;background:var(--color-bg);font-size:12px">
       <span class="num" style="min-width:84px;color:var(--color-accent-300)">${e.monto>=0?'+':'−'}${fmtPlain(e.monto)}</span>
       <span style="flex:1;color:var(--color-neutral-400);min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(e.nota||'Sin descripción')}</span>
-      <span class="num" style="font-size:10.5px;color:var(--color-neutral-500)">${esc(e.fecha)}</span>
+      <span class="num" style="font-size:10.5px;color:var(--color-neutral-500);white-space:nowrap">${e.per?(p=>`${MN_S[p.m]} Q${p.q}`)(perDeKey(e.per))+' · ':''}${esc(e.fecha)}</span>
       <button class="btn btn-icon btn-ghost" onclick="quitarAjusteItem(${e.id})" title="Eliminar"><i class="ph ph-x"></i></button>
     </div>`).join('');
 }
@@ -2836,17 +2870,22 @@ window.guardarAjuste=async()=>{
   const monto=(neg?-1:1)*Math.round(parseFloat(raw.replace(/[^\d]/g,''))||0);
   if(monto===0){toast('Ingresa un monto diferente de cero');return;}
   const nota=sanitize((document.getElementById('ajuste-nota').value||'').trim());
-  AJUSTE_LISTA.push({id:Date.now(),monto,nota,fecha:new Date().toISOString().split('T')[0]});
+  // Se aplica a la quincena en curso (la activa), no a todas
+  const per=perKey(ACTIVE||getActivePeriod());
+  AJUSTE_LISTA.push({id:Date.now(),monto,nota,fecha:new Date().toISOString().split('T')[0],per});
   await _persistAjuste();
+  const p=perDeKey(per); await propagarSobrante(p.y,p.m,p.q);
   document.getElementById('ajuste-amt').value='';
   document.getElementById('ajuste-nota').value='';
   renderAjusteInfo();
-  toast('Nivelación registrada');
+  toast(`Nivelación registrada en ${MN[p.m]} Q${p.q}`);
 };
 window.quitarAjusteItem=function(id){
   askConfirm('Eliminar nivelación','Se quitará esta entrada del historial de conciliación.','Eliminar',async()=>{
+    const e=AJUSTE_LISTA.find(x=>x.id===id);
     AJUSTE_LISTA=AJUSTE_LISTA.filter(e=>e.id!==id);
     await _persistAjuste();
+    if(e&&e.per){const p=perDeKey(e.per); await propagarSobrante(p.y,p.m,p.q);}
     renderAjusteInfo();
     toast('Nivelación eliminada');
   },true);
