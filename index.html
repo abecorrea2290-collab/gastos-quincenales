@@ -21,7 +21,7 @@
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.3.1</title>
+<title>Gastos GQ v2.4.0</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -130,7 +130,7 @@ select.input{
 }
 .input:hover{border-color:color-mix(in srgb, var(--color-text) 45%, transparent)}
 .input:focus-visible{border-color:var(--color-accent);outline-offset:0}
-.input::placeholder{color:var(--color-neutral-600)}
+.input::placeholder{color:var(--color-neutral-500)}
 input[type=date].input,input[type=month].input{color-scheme:dark}
 /* Total de una suma escrita en el campo (p. ej. 15.000+8.500) */
 .sum-preview{display:none;margin-top:4px;font-size:11px;font-weight:500;color:var(--color-accent);font-variant-numeric:tabular-nums}
@@ -269,7 +269,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit;text-align:left}
 .sec-head h4{margin:0;min-width:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 /* nowrap para que el resumen ("$ 3.200.000") no se parta entre líneas */
-.sec-head .sec-hint{font-size:11px;color:var(--color-neutral-600);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sec-head .sec-hint{font-size:11px;color:var(--color-neutral-500);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sec-chevron{flex:none;color:var(--color-neutral-500);font-size:16px;transition:transform 200ms}
 .sec.collapsed .sec-chevron{transform:rotate(-90deg)}
 .sec.collapsed .sec-content{display:none}
@@ -296,10 +296,14 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   font:inherit;font-size:12.5px;cursor:pointer;
 }
 .mo-chip.sel{border-color:var(--color-accent);background:color-mix(in srgb, var(--color-accent) 16%, transparent);color:var(--color-accent-200)}
+/* Los 12 meses necesitan ~780px. Con flex:1 la fila se encogía a ~670px junto
+   al selector Q1/Q2 y escondía Oct–Dic (justo el mes en curso). Con esta base
+   el selector baja a su propia línea cuando no caben ambos. */
+.mo-row{display:flex;gap:3px;overflow-x:auto;flex:1 1 780px;min-width:0;scroll-behavior:smooth}
 /* El bloque Q1/Q2 + leyenda debe poder encoger y envolver: con flex:none
    medía 370px dentro de 328px y la leyenda se salía del cuadro en móvil */
 .period-q{display:flex;align-items:center;gap:12px;flex:0 1 auto;flex-wrap:wrap;min-width:0}
-.period-legend{display:flex;gap:10px;flex-wrap:wrap;min-width:0;font-size:10.5px;color:var(--color-neutral-600)}
+.period-legend{display:flex;gap:10px;flex-wrap:wrap;min-width:0;font-size:11px;color:var(--color-neutral-500)}
 .period-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 @media(max-width:720px){
   .period-q{flex:1 1 100%}
@@ -418,7 +422,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 }
 .bnav button{
   flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;
-  border:0;background:none;cursor:pointer;font:inherit;font-size:9.5px;
+  border:0;background:none;cursor:pointer;font:inherit;font-size:10.5px;
   letter-spacing:0.06em;text-transform:uppercase;color:var(--color-neutral-500);
 }
 .bnav button i{font-size:18px}
@@ -434,7 +438,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 }
 .btn-google:hover{border-color:var(--color-accent)}
 #app-screen{display:none}
-.empty{padding:34px;text-align:center;color:var(--color-neutral-600);font-size:13px}
+.empty{padding:34px;text-align:center;color:var(--color-neutral-500);font-size:13px}
 
 /* ── RESPONSIVE ────────────────────────────────────────────────────── */
 @media(max-width:1080px){
@@ -458,6 +462,12 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   .topbar{padding-top:10px;padding-bottom:10px}
   .yearbars{gap:4px}
 }
+/* iOS hace zoom a toda la página al enfocar un campo con letra < 16px, y al
+   salir queda desencuadrada. En pantallas táctiles los campos van a 16px. */
+@media (pointer:coarse){ .input{font-size:16px} }
+/* En móvil el toast salía a 22px del borde, encima de la barra inferior
+   (≈60px) y tapaba sus botones */
+@media(max-width:1080px){ .toast{bottom:calc(78px + env(safe-area-inset-bottom,0px))} }
 /* Título más corto en móvil para que título + resumen quepan en una línea */
 @media(max-width:720px){ .sec-head h4{font-size:15px} }
 
@@ -478,7 +488,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   .items-tbl .td-amt{grid-area:amt;text-align:right;font-weight:600;font-size:13.5px}
   .items-tbl .td-act{grid-area:act;padding-right:0!important;display:flex;gap:2px}
   .items-tbl .td-act .btn-icon{width:32px;height:32px}
-  .td-meta-mob{display:block;font-size:10.5px;color:var(--color-neutral-600);margin-top:2px}
+  .td-meta-mob{display:block;font-size:10.5px;color:var(--color-neutral-500);margin-top:2px}
 }
 </style>
 </head>
@@ -494,7 +504,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
       <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
       Continuar con Google
     </button>
-    <div style="margin-top:16px;font-size:11px;color:var(--color-neutral-600)">Solo tú puedes ver tus datos · Firebase Firestore</div>
+    <div style="margin-top:16px;font-size:11px;color:var(--color-neutral-500)">Solo tú puedes ver tus datos · Firebase Firestore</div>
   </div>
 </div>
 
@@ -599,7 +609,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
             <div class="field"><label>Monto</label><input class="input num" id="pf-monto" type="text" inputmode="numeric" placeholder="0" oninput="onMoneyInput(this);calcPrestPreview()"></div>
             <div class="field"><label>Tasa % mes</label><input class="input num" id="pf-tasa" type="number" min="0" step="0.01" placeholder="0" oninput="calcPrestPreview()"></div>
             <div class="field"><label>Cuotas</label><input class="input num" id="pf-cuotas" type="number" min="1" placeholder="1" oninput="calcPrestPreview()"></div>
-            <div class="field"><label>Cuota fija <span style="color:var(--color-neutral-600)">(calcula n)</span></label><input class="input num" id="pf-cuota-man" type="text" inputmode="numeric" placeholder="opcional" oninput="onMoneyInput(this);calcCuotasFromPMT()"></div>
+            <div class="field"><label>Cuota fija <span style="color:var(--color-neutral-500)">(calcula n)</span></label><input class="input num" id="pf-cuota-man" type="text" inputmode="numeric" placeholder="opcional" oninput="onMoneyInput(this);calcCuotasFromPMT()"></div>
             <div class="field"><label>Tipo</label><select class="input" id="pf-tipo"><option value="egreso">Egreso (nos prestan)</option><option value="ingreso">Ingreso (prestamos)</option></select></div>
             <div class="field"><label>Día de pago</label><input class="input num" id="pf-diapago" type="number" min="1" max="28" placeholder="15"></div>
             <div class="field"><label>Mes inicio</label><input class="input num" id="pf-inicio" type="month" oninput="calcPrestPreview()"></div>
@@ -608,7 +618,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
             <span style="display:flex;align-items:baseline;gap:8px">
               <span style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-500)">Cuota estimada</span>
               <span class="num" id="pf-prev-cuota" style="font-size:21px;color:var(--color-accent)">—</span>
-              <span style="font-size:11px;color:var(--color-neutral-600)">mensual</span>
+              <span style="font-size:11px;color:var(--color-neutral-500)">mensual</span>
             </span>
             <span style="font-size:12px;color:var(--color-neutral-400)">Intereses <span class="num" id="pf-prev-int">—</span></span>
             <span style="font-size:12px;color:var(--color-neutral-400)">Total crédito <span class="num" id="pf-prev-total">—</span></span>
@@ -670,7 +680,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
         <section class="sec-flush">
           <div style="display:flex;justify-content:space-between;padding:16px 18px 8px">
             <h5 style="margin:0" id="cats-count">0 categorías</h5>
-            <span style="font-size:11px;color:var(--color-neutral-600)" id="cats-active">0 activas</span>
+            <span style="font-size:11px;color:var(--color-neutral-500)" id="cats-active">0 activas</span>
           </div>
           <div id="cats-list"></div>
         </section>
@@ -689,20 +699,20 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
         <section class="split">
           <div class="sec">
             <h4 style="margin:0 0 4px">Límites de gasto por categoría</h4>
-            <p style="font-size:12px;color:var(--color-neutral-600);margin:0 0 12px">Se muestra una alerta cuando superas el tope en la quincena o el mes.</p>
+            <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Se muestra una alerta cuando superas el tope en la quincena o el mes.</p>
             <div id="presupuestos-list" style="display:flex;flex-direction:column;gap:4px;max-height:300px;overflow-y:auto"></div>
             <button class="btn btn-primary" onclick="guardarPresupuestos()" style="margin-top:12px">Guardar límites</button>
           </div>
 
           <div class="sec">
             <h4 style="margin:0 0 4px">Conciliación bancaria</h4>
-            <p style="font-size:12px;color:var(--color-neutral-600);margin:0 0 12px">Si el saldo de la app no coincide con tu banco, registra la diferencia (positiva o negativa).</p>
+            <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Si el saldo de la app no coincide con tu banco, registra la diferencia (positiva o negativa).</p>
             <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
               <div class="field" style="width:150px"><label>Diferencia (COP)</label><input class="input num" id="ajuste-amt" type="text" inputmode="numeric" placeholder="150.000 o -50.000" oninput="onAjusteInput(this)"></div>
               <div class="field" style="flex:1;min-width:160px"><label>Descripción</label><input class="input" id="ajuste-nota" placeholder="Comisión bancaria no registrada"></div>
               <button class="btn btn-primary" onclick="guardarAjuste()">Aplicar</button>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-600)">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-500)">
               <span>Historial de nivelaciones</span><span class="num" id="ajuste-total" style="color:var(--color-accent)"></span>
             </div>
             <div id="ajuste-info" style="display:flex;flex-direction:column;gap:5px;margin-top:8px;max-height:200px;overflow-y:auto"></div>
@@ -711,7 +721,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 
         <section class="sec">
           <h4 style="margin:0 0 4px">Acerca de</h4>
-          <p style="font-size:12px;color:var(--color-neutral-600);margin:0 0 12px">Historial de cambios y versión instalada.</p>
+          <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Historial de cambios y versión instalada.</p>
           <div class="action-row">
             <div style="display:flex;align-items:center;gap:12px;min-width:0">
               <i class="ph ph-note" style="font-size:22px;color:var(--color-accent);flex:none"></i>
@@ -726,13 +736,13 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 
         <section class="sec">
           <h4 style="margin:0 0 4px">Instalar aplicación</h4>
-          <p style="font-size:12px;color:var(--color-neutral-600);margin:0 0 12px">Instálala en tu dispositivo para abrirla como una app, a pantalla completa y sin barra del navegador.</p>
+          <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Instálala en tu dispositivo para abrirla como una app, a pantalla completa y sin barra del navegador.</p>
           <div id="install-card"></div>
         </section>
 
         <section class="sec">
           <h4 style="margin:0 0 4px">Color de acento</h4>
-          <p style="font-size:12px;color:var(--color-neutral-600);margin:0 0 12px">Define el color con el que se resaltan cifras, estados y controles en toda la app.</p>
+          <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Define el color con el que se resaltan cifras, estados y controles en toda la app.</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap" id="accent-opts"></div>
         </section>
 
@@ -740,7 +750,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 
         <section class="sec">
           <h4 style="margin:0 0 4px">Zona de limpieza</h4>
-          <p style="font-size:12px;color:var(--color-neutral-600);margin:0 0 14px">Cada acción pide confirmación antes de ejecutarse.</p>
+          <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 14px">Cada acción pide confirmación antes de ejecutarse.</p>
           <div style="display:flex;flex-direction:column;gap:10px" id="clean-actions"></div>
         </section>
       </div>
@@ -903,6 +913,16 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='#c07b86', ST_ACTIVO='#7fae9c', ST_PROXIMO='var(--color-neutral-600)';
 
 const CHANGELOG=[
+  { ver:'2.4.0', date:'2026-11-27', changes:[
+    'El saldo de la vista mensual ya coincide con lo que pasa al mes siguiente: antes sumaba dos veces el saldo de la primera quincena, porque el sobrante de Q2 es justamente ese saldo',
+    'El sobrante sigue a la quincena anterior: si se agrega, edita o borra un gasto después de registrar el siguiente pago, el sobrante se actualiza solo (antes quedaba congelado y el error se arrastraba)',
+    'Al abrir la app se recalculan una vez los sobrantes guardados; también hay un botón "Recalcular sobrantes" en Configuración',
+    'Resumen anual y barras del año cuentan solo dinero nuevo: los sobrantes ya no se suman como ingresos. La columna de saldo por mes pasa a llamarse "Neto"',
+    'La tarjeta de Saldo indica cuánto pasa realmente a la siguiente quincena cuando hay nivelación o déficit',
+    'El mes seleccionado siempre queda a la vista en la barra de meses (de octubre en adelante quedaba oculto)',
+    'En el celular: los campos ya no hacen zoom al tocarlos en iPhone y los avisos no tapan la barra inferior',
+    'Más contraste en textos secundarios pequeños',
+  ]},
   { ver:'2.3.1', date:'2026-11-02', changes:[
     'El botón para plegar la barra lateral pasa a la cabecera de la barra: antes sobresalía por el borde y la barra superior le recortaba la mitad. Ahora es más grande y se ve completo',
   ]},
@@ -1085,12 +1105,52 @@ async function getPeriodo(y,m,q){
     return data;
   }catch(e){setSyncStatus('err','Sin conexión');return emptyP();}
 }
-async function savePeriodo(y,m,q,data){
-  if(!checkRateLimit()) return;
+async function escribirPeriodo(y,m,q,data){
   cache[cacheKey(y,m,q)]=data;
   setSyncStatus('syncing','Guardando…');
   try{await setDoc(doc(db,periodoRef(y,m,q)),{...data,updatedAt:serverTimestamp()});setSyncStatus('ok','Sincronizado · Firestore');}
   catch(e){setSyncStatus('err','Error al guardar');}
+}
+async function savePeriodo(y,m,q,data){
+  if(!checkRateLimit()) return;
+  await escribirPeriodo(y,m,q,data);
+  // Cualquier cambio en una quincena altera su saldo de cierre: el sobrante
+  // que recibió la siguiente tiene que seguirlo, no quedarse congelado.
+  await propagarSobrante(y,m,q);
+}
+
+// El sobrante (transferIn) de una quincena es SIEMPRE el saldo de cierre de
+// la anterior. Antes se copiaba una sola vez, al registrar el primer ingreso,
+// y cualquier gasto que se agregara o editara después en la quincena anterior
+// dejaba el sobrante desfasado — y el error se arrastraba a las siguientes.
+function etiquetaSobrante(p,y){return `Sobrante ${MN[p.m]} Q${p.q}${p.y!==y?' '+p.y:''}`;}
+async function sincronizarSobrante(y,m,q){
+  const d=await getPeriodo(y,m,q);
+  if(!d.income||d.income<=0) return false;      // sin ingreso no recibe sobrante
+  const pb=await prevBalance(y,m,q);
+  const label=pb>0?etiquetaSobrante(prevQ(y,m,q),y):'';
+  if((d.transferIn||0)===pb&&(d.transferLabel||'')===label) return false;
+  d.transferIn=pb; d.transferLabel=label;
+  await escribirPeriodo(y,m,q,d);
+  return true;
+}
+async function propagarSobrante(y,m,q){
+  let p={y,m,q};
+  for(let i=0;i<48;i++){                         // tope de seguridad: 2 años
+    p=nextQof(p);
+    if(!(await sincronizarSobrante(p.y,p.m,p.q))) return;
+  }
+}
+// Recorre todo el historial en orden y deja cada sobrante igual al cierre
+// real de la quincena anterior. Devuelve cuántas quincenas corrigió.
+async function recalcularSobrantes(){
+  const hasta=new Date().getFullYear()+1;
+  for(let y=MIN_YEAR;y<=hasta;y++) await loadYear(y);
+  let n=0;
+  for(let y=MIN_YEAR;y<=hasta;y++)
+    for(let m=0;m<12;m++)
+      for(const q of[1,2]) if(await sincronizarSobrante(y,m,q)) n++;
+  return n;
 }
 // Carga las 24 quincenas de un año EN PARALELO. Los bucles secuenciales de
 // `await getPeriodo` encadenaban 24 idas y vueltas, que en móvil dominaban
@@ -1220,6 +1280,15 @@ async function initApp(){
   // así que se difiere y solo se ejecuta una vez por año y dispositivo.
   if(lsGet('gq_fix_'+CY)!=='1'){
     setTimeout(()=>limpiarSobrantesHuerfanos(CY).then(()=>lsSet('gq_fix_'+CY,'1')),3000);
+  }
+  // v2.4.0: los sobrantes guardados antes podían haber quedado congelados con
+  // un valor viejo. Se recalculan una vez contra el cierre real.
+  if(lsGet('gq_resync_240')!=='1'){
+    setTimeout(async()=>{
+      const n=await recalcularSobrantes();
+      lsSet('gq_resync_240','1');
+      if(n>0){ toast(`${n} sobrante${n!==1?'s':''} ajustado${n!==1?'s':''} al cierre real`); renderPanel(); }
+    },3500);
   }
 }
 
@@ -1400,6 +1469,7 @@ function marcarAnimacion(){ _animateNext=true; }
 let _animTimer=null;
 function aplicarAnimacion(el){
   if(!el)return;
+  centrarMesSel();
   const animar=_animateNext&&quiereMovimiento();
   el.classList.toggle('anim-in',animar);
   _animateNext=false;
@@ -1470,7 +1540,7 @@ function statCard(icon,label,value,color,sub,trend){
     <div class="stat-lbl"><i class="${icon}"></i>${label}</div>
     <div class="stat-val num"${color?` style="color:${color}"`:''}>${value}</div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:5px;flex-wrap:wrap">
-      <span style="font-size:11px;color:var(--color-neutral-600)">${sub||''}</span>${trend||''}
+      <span style="font-size:11px;color:var(--color-neutral-500)">${sub||''}</span>${trend||''}
     </div>
   </div>`;
 }
@@ -1520,7 +1590,7 @@ function buildDonut(items,totalOut){
     <div>
       <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;gap:8px">
         <span style="display:flex;align-items:center;gap:7px;min-width:0"><span class="dot" style="background:${getCatColor(cat)}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(cat)}</span>
-        <span style="color:var(--color-neutral-600)">${Math.round(val/totalOut*100)}%</span></span>
+        <span style="color:var(--color-neutral-500)">${Math.round(val/totalOut*100)}%</span></span>
         <span class="num" style="color:var(--color-neutral-400)">${fmtPlain(val)}</span>
       </div>
       <div class="bar-track" style="height:4px;border-radius:2px"><div class="bar-fill" style="width:${(val/max*100).toFixed(1)}%;background:${getCatColor(cat)}"></div></div>
@@ -1566,7 +1636,7 @@ function monthState(y,m){
 function buildPeriodBar(){
   const chips=MN_S.map((label,mi)=>{
     const st=monthState(CY,mi), sel=mi===CP.m;
-    return `<button class="mo-chip${sel?' sel':''}" onclick="setMonth(${mi})" style="${st==='proximo'&&!sel?'opacity:.75;color:var(--color-neutral-600)':''}">
+    return `<button class="mo-chip${sel?' sel':''}" onclick="setMonth(${mi})" style="${st==='proximo'&&!sel?'opacity:.75;color:var(--color-neutral-500)':''}">
       <span class="dot" style="background:${ST_COLOR[st]}"></span>${label}</button>`;
   }).join('');
   const qSeg=viewMode==='q'?`
@@ -1582,7 +1652,7 @@ function buildPeriodBar(){
       </div>
     </div>`:'';
   return `<section class="period-bar">
-    <div class="hide-sb" style="display:flex;gap:3px;overflow-x:auto;flex:1;min-width:0">${chips}</div>
+    <div class="hide-sb mo-row">${chips}</div>
     ${qSeg}
   </section>`;
 }
@@ -1592,7 +1662,8 @@ async function renderYearBars(){
   const el=document.getElementById('year-bars');if(!el)return;
   const inc=new Array(12).fill(0), out=new Array(12).fill(0);
   for(const{mi,d} of await loadYear(CY)){
-    inc[mi]+=(d.income||0)+(d.transferIn||0)+((d.extraIncome||[]).reduce((a,i)=>a+i.amount,0));
+    // Solo dinero nuevo: el sobrante es plata que ya se contó la quincena anterior
+    inc[mi]+=(d.income||0)+((d.extraIncome||[]).reduce((a,i)=>a+i.amount,0));
     out[mi]+=(d.items||[]).reduce((a,i)=>a+i.amount,0);
   }
   const max=Math.max(1,...inc,...out);
@@ -1602,11 +1673,20 @@ async function renderYearBars(){
         <div class="yb-bar" style="height:${(inc[mi]/max*100).toFixed(1)}%;background:var(--color-accent)"></div>
         <div class="yb-bar" style="height:${(out[mi]/max*100).toFixed(1)}%;background:var(--color-neutral-500)"></div>
       </div>
-      <span style="font-size:10px;color:var(--color-neutral-600)">${label}</span>
+      <span style="font-size:10px;color:var(--color-neutral-500)">${label}</span>
     </div>`).join('');
   // Repintar el selector de período ahora que el caché tiene los estados reales
   const pb=document.getElementById('period-bar-wrap');
-  if(pb)pb.innerHTML=buildPeriodBar();
+  if(pb){pb.innerHTML=buildPeriodBar();centrarMesSel();}
+}
+// En pantallas angostas la fila de meses se desplaza: llevar el mes elegido
+// a la vista (sin esto, de octubre en adelante quedaba oculto a la derecha).
+function centrarMesSel(){
+  const row=document.querySelector('.mo-row'), sel=row&&row.querySelector('.mo-chip.sel');
+  if(!row||!sel||row.scrollWidth<=row.clientWidth)return;
+  row.style.scrollBehavior='auto';
+  row.scrollLeft=Math.max(0,sel.offsetLeft-row.offsetLeft-(row.clientWidth-sel.offsetWidth)/2);
+  row.style.scrollBehavior='';
 }
 
 function buildExpenseForm(){
@@ -1641,7 +1721,7 @@ function buildIncomeSection(data,extra,totalIn){
       <span style="color:var(--color-neutral-400);min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(e.desc)}</span>
       <span class="num" style="color:var(--color-accent-300)">${fmtPlain(e.amount)}</span>
       <button class="btn btn-icon btn-ghost" onclick="_delExtra(${e.id}${e._q?','+e._q:''})" title="Eliminar"><i class="ph ph-x"></i></button>
-    </div>`).join('') || `<div style="font-size:12px;color:var(--color-neutral-600);padding:4px 0">Sin ingresos adicionales</div>`;
+    </div>`).join('') || `<div style="font-size:12px;color:var(--color-neutral-500);padding:4px 0">Sin ingresos adicionales</div>`;
   const nExtra=(data.extraIncome||[]).length;
   return `<section class="income-grid">
     ${secCollapsible('ingreso','Ingreso de la quincena',`
@@ -1720,7 +1800,12 @@ function buildPanel(ctx){
       ${statCard('ph ph-wallet','Ingreso base',fmtPlain(data.income),'','',trendIn)}
       ${statCard('ph ph-coins','Total disponible',fmtPlain(totalIn),'','Ing + sobrante'+(extra>0?' + extra':''),'')}
       ${statCard('ph ph-shopping-cart','Gastos',fmtPlain(totalOut),'',items.length+' movimientos',trendOut)}
-      ${statCard('ph ph-scales','Saldo',fmtSigned(balA),balA>=0?'var(--color-accent)':'var(--st-cerrado)',balA>=0?'→ siguiente período':'Déficit','')}
+      ${statCard('ph ph-scales','Saldo',fmtSigned(balA),balA>=0?'var(--color-accent)':'var(--st-cerrado)',
+        // Lo que se traspasa es el saldo sin nivelación y nunca negativo:
+        // decirlo evita que el sobrante siguiente "no cuadre" con esta cifra
+        bal<0?'Déficit · no pasa sobrante'
+          :ajusteTotal()!==0?`Pasan ${fmtPlain(bal)} (sin nivelación)`
+          :'→ siguiente período','')}
       ${statsExtra||''}
     </section>
 
@@ -1734,7 +1819,7 @@ function buildPanel(ctx){
     <section class="sec-flush">
       <div style="display:flex;justify-content:space-between;align-items:baseline;padding:16px 18px 8px;gap:10px;flex-wrap:wrap">
         <h4 style="margin:0">Movimientos</h4>
-        <span style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-600)">${items.length} · <span class="num">${fmtPlain(totalOut)}</span></span>
+        <span style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-500)">${items.length} · <span class="num">${fmtPlain(totalOut)}</span></span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 10px">
         <input class="input" id="item-search" placeholder="Buscar por descripción, ref, categoría o nota…" style="flex:1;min-width:200px" value="${esc(_itemSearch)}" oninput="setItemSearch(this.value)">
@@ -1816,14 +1901,18 @@ async function renderMonthly(){
   const items=[...(dQ1.items||[]).map(i=>({...i,_q:1})),...(dQ2.items||[]).map(i=>({...i,_q:2}))];
   const allExtra=[...(dQ1.extraIncome||[]).map(i=>({...i,_q:1})),...(dQ2.extraIncome||[]).map(i=>({...i,_q:2}))];
   const extra=allExtra.reduce((a,i)=>a+i.amount,0);
-  const totalIn=(dQ1.income+dQ1.transferIn)+(dQ2.income+dQ2.transferIn)+extra;
+  // El sobrante de Q2 ES el saldo de Q1, que ya está dentro del mes: sumarlo
+  // otra vez inflaba el "Saldo del mes" con el saldo de Q1 completo. Del mes
+  // solo entra el sobrante que llega desde fuera (el de Q1, que viene del mes
+  // anterior); así el saldo del mes coincide con lo que pasa al siguiente.
+  const totalIn=dQ1.income+(dQ1.transferIn||0)+dQ2.income+extra;
   const totalOut=items.reduce((a,i)=>a+i.amount,0);
   const bal=totalIn-totalOut;
   const pct=totalIn>0?Math.round(totalOut/totalIn*100):0;
 
   const pdQ1=payDate(y,m,1),pdQ2=payDate(y,m,2);
-  const merged={income:dQ1.income+dQ2.income,transferIn:dQ1.transferIn+dQ2.transferIn,
-                transferLabel:dQ1.transferLabel||dQ2.transferLabel,extraIncome:allExtra,
+  const merged={income:dQ1.income+dQ2.income,transferIn:dQ1.transferIn||0,
+                transferLabel:dQ1.transferLabel,extraIncome:allExtra,
                 items,closed:dQ1.closed&&dQ2.closed};
 
   const today=new Date();today.setHours(0,0,0,0);
@@ -1909,12 +1998,12 @@ function renderItems(items){
       <th style="text-align:right">Valor</th><th></th>
     </tr></thead>
     <tbody>${items.map(i=>`<tr>
-      <td class="num td-ref" style="padding-left:18px;color:var(--color-neutral-600);font-size:11.5px">${esc(i.ref||'—')}</td>
+      <td class="num td-ref" style="padding-left:18px;color:var(--color-neutral-500);font-size:11.5px">${esc(i.ref||'—')}</td>
       <td class="num td-date" style="color:var(--color-neutral-500);font-size:12px">${esc(i.date||'-')}</td>
       <td class="td-desc">
         <span>${esc(i.desc)}</span>
         ${i._q?`<span class="tag tag-neutral" style="margin-left:6px">Q${i._q}</span>`:''}
-        ${i.note?`<div style="font-size:11px;color:var(--color-neutral-600);font-style:italic">${esc(i.note)}</div>`:''}
+        ${i.note?`<div style="font-size:11px;color:var(--color-neutral-500);font-style:italic">${esc(i.note)}</div>`:''}
         <div class="td-meta-mob">${esc(i.date||'-')}${i.ref?' · '+esc(i.ref):''}</div>
       </td>
       <td class="td-cat"><span class="cat-pill"><span class="dot" style="background:${getCatColor(i.cat)}"></span>${esc(i.cat||'—')}</span></td>
@@ -2002,9 +2091,10 @@ window._setIncome=async()=>{
     const dPrev=await getPeriodo(p.y,p.m,p.q);
     if(!dPrev.closed&&dPrev.income>0){dPrev.closed=true;await savePeriodo(p.y,p.m,p.q,dPrev);}
     const pb=await prevBalance(y,m,q);
-    if(pb>0){d.transferIn=pb;d.transferLabel=`Sobrante ${MN[p.m]} Q${p.q}${p.y!==y?' '+p.y:''}`;}
+    if(pb>0){d.transferIn=pb;d.transferLabel=etiquetaSobrante(p,y);}
   }
   await savePeriodo(y,m,q,d);
+  await sincronizarSobrante(y,m,q);   // por si la anterior ya estaba cerrada
   // El ingreso es lo que activa una quincena: recalcular el semáforo
   await refreshActivePeriod();
   renderPanel();
@@ -2136,7 +2226,9 @@ window.renderDash=async function(){
   results.forEach(({mi,d})=>{
     const items=d.items||[];
     const extra=(d.extraIncome||[]).reduce((a,i)=>a+i.amount,0);
-    const inc=(d.income||0)+(d.transferIn||0)+extra;
+    // Los sobrantes no son ingresos: es la misma plata pasando de una quincena
+    // a la otra. Sumarlos inflaba el total del año con cada traspaso.
+    const inc=(d.income||0)+extra;
     const exp=items.reduce((a,i)=>a+i.amount,0);
     items.forEach(i=>{ if(i.cat&&i.amount)catTotals[i.cat]=(catTotals[i.cat]||0)+i.amount; });
     totalIn+=inc; totalOut+=exp; totalItems+=items.length;
@@ -2150,8 +2242,8 @@ window.renderDash=async function(){
   body.innerHTML=`
     <section class="grid3">
       <div class="stat"><div class="stat-lbl">Total ingresos</div><div class="stat-val num" style="color:var(--color-accent)">${fmtPlain(totalIn)}</div></div>
-      <div class="stat"><div class="stat-lbl">Total gastos</div><div class="stat-val num">${fmtPlain(totalOut)}</div><div style="font-size:11px;color:var(--color-neutral-600);margin-top:5px">${totalItems} movimientos</div></div>
-      <div class="stat"><div class="stat-lbl">Saldo neto</div><div class="stat-val num" style="color:${bal>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(bal)}</div><div style="font-size:11px;color:var(--color-neutral-600);margin-top:5px">${bal>=0?'Superávit anual':'Déficit anual'}</div></div>
+      <div class="stat"><div class="stat-lbl">Total gastos</div><div class="stat-val num">${fmtPlain(totalOut)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">${totalItems} movimientos</div></div>
+      <div class="stat"><div class="stat-lbl">Saldo neto</div><div class="stat-val num" style="color:${bal>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(bal)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">${bal>=0?'Superávit anual':'Déficit anual'}</div></div>
     </section>
 
     <section class="sec">
@@ -2161,14 +2253,14 @@ window.renderDash=async function(){
           <span style="display:flex;align-items:center;gap:9px;min-width:0"><span class="dot" style="width:8px;height:8px;background:${getCatColor(cat)}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(cat)}</span></span>
           <span class="bar-track" style="height:8px;border-radius:4px;display:block"><span class="bar-fill" style="display:block;width:${(val/maxCat*100).toFixed(1)}%;background:${getCatColor(cat)}"></span></span>
           <span class="num" style="text-align:right">${fmtPlain(val)}</span>
-          <span class="num" style="text-align:right;color:var(--color-neutral-600);font-size:12px">${totalOut?Math.round(val/totalOut*100):0}%</span>
+          <span class="num" style="text-align:right;color:var(--color-neutral-500);font-size:12px">${totalOut?Math.round(val/totalOut*100):0}%</span>
         </div>`).join('')}</div>`:'<div class="empty">Sin gastos registrados este año</div>'}
     </section>
 
     <section class="sec-flush">
       <div style="padding:16px 18px 6px"><h4 style="margin:0">Resumen por mes</h4></div>
       <div style="overflow-x:auto"><table class="table">
-        <thead><tr><th style="padding-left:18px">Mes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Saldo</th><th style="text-align:right;padding-right:18px">% Uso</th></tr></thead>
+        <thead><tr><th style="padding-left:18px">Mes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Neto</th><th style="text-align:right;padding-right:18px">% Uso</th></tr></thead>
         <tbody>${MN.map((name,mi)=>{
           const b=monthIn[mi]-monthOut[mi];
           const p=monthIn[mi]>0?Math.round(monthOut[mi]/monthIn[mi]*100):0;
@@ -2355,7 +2447,7 @@ window.renderPrestPanel=async function(){
             <span class="tag ${l.done?'tag-neutral':'tag-accent'}">${l.done?'Completado':(l.tipo==='egreso'?'Egreso':'Ingreso')}</span>
             <span style="font-size:12px;color:var(--color-neutral-500)">${esc(l.desc||'')}</span>
           </div>
-          <div style="font-size:11.5px;color:var(--color-neutral-600);margin-top:3px">${esc(meta)}</div>
+          <div style="font-size:11.5px;color:var(--color-neutral-500);margin-top:3px">${esc(meta)}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           ${l.done?'':`<button class="btn btn-primary" onclick="registrarPago(${l.id})">Registrar cuota</button>`}
@@ -2445,7 +2537,7 @@ window.calcEstimacion=async function(){
         <h5 style="margin:0">${label}</h5><span class="tag tag-neutral">${getConf(st.n)}</span>
       </div>
       <div class="num" style="font-family:var(--font-heading);font-size:26px;margin-top:10px;color:${st.projBalance>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(st.projBalance)}</div>
-      <div style="font-size:11px;color:var(--color-neutral-600)">Saldo proyectado</div>
+      <div style="font-size:11px;color:var(--color-neutral-500)">Saldo proyectado</div>
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:12.5px;color:var(--color-neutral-400)">
         <span style="display:flex;justify-content:space-between;gap:8px">Ingreso prom. <span class="num" style="color:var(--color-text)">${fmtPlain(st.avgIncome)}</span></span>
         <span style="display:flex;justify-content:space-between;gap:8px">Gasto prom. <span class="num" style="color:var(--color-text)">${fmtPlain(st.avgExp)}</span></span>
@@ -2489,7 +2581,7 @@ window.calcEstimacion=async function(){
   const years=[...new Set(Object.values(yoyByMonth).flatMap(o=>Object.keys(o).map(Number)))].sort((a,b)=>b-a);
   let yoy;
   if(years.length<2){
-    yoy=`<div style="padding:22px 18px;color:var(--color-neutral-600);font-size:13px">Aún no hay suficientes años de historial para comparar (se necesitan al menos 2 años con datos).</div>`;
+    yoy=`<div style="padding:22px 18px;color:var(--color-neutral-500);font-size:13px">Aún no hay suficientes años de historial para comparar (se necesitan al menos 2 años con datos).</div>`;
   } else {
     const [cur,prev]=years;
     const rows=[];
@@ -2505,7 +2597,7 @@ window.calcEstimacion=async function(){
     }
     yoy=rows.length
       ?`<div style="overflow-x:auto"><table class="table"><thead><tr><th style="padding-left:18px">Mes</th><th style="text-align:right">${cur}</th><th style="text-align:right">${prev}</th><th style="text-align:right;padding-right:18px">Var.</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
-      :`<div style="padding:22px 18px;color:var(--color-neutral-600);font-size:13px">Aún no hay meses con datos en ${cur} y ${prev} para comparar.</div>`;
+      :`<div style="padding:22px 18px;color:var(--color-neutral-500);font-size:13px">Aún no hay meses con datos en ${cur} y ${prev} para comparar.</div>`;
   }
 
   const anyData=stQ1.n||stQ2.n||stMes.n;
@@ -2568,14 +2660,14 @@ window.runGlobalSearch=async function(){
   const total=found.reduce((a,i)=>a+(i.amount||0),0);
   const capped=found.slice(0,300);
   res.innerHTML=`<section class="sec-flush">
-    <div style="padding:14px 18px 6px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-600)">
+    <div style="padding:14px 18px 6px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-500)">
       ${found.length} resultado${found.length!==1?'s':''} · <span class="num">${fmtPlain(total)}</span>${found.length>300?' · mostrando 300':''}
     </div>
     <div style="overflow-x:auto"><table class="table">
       <thead><tr><th style="padding-left:18px">Período</th><th>Descripción</th><th>Categoría</th><th>Fecha</th><th style="text-align:right;padding-right:18px">Valor</th></tr></thead>
       <tbody>${capped.map(i=>`<tr>
         <td style="padding-left:18px"><button class="btn btn-ghost" style="font-size:12.5px" onclick="_jumpToPeriod(${i._y},${i._mi},${i._q})">${MN_S[i._mi]} Q${i._q} '${String(i._y).slice(2)}</button></td>
-        <td>${esc(i.desc)}${i.note?`<span style="font-size:11px;color:var(--color-neutral-600);font-style:italic"> · ${esc(i.note)}</span>`:''}</td>
+        <td>${esc(i.desc)}${i.note?`<span style="font-size:11px;color:var(--color-neutral-500);font-style:italic"> · ${esc(i.note)}</span>`:''}</td>
         <td><span style="display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--color-neutral-300)"><span class="dot" style="background:${getCatColor(i.cat)}"></span>${esc(i.cat||'—')}</span></td>
         <td class="num" style="color:var(--color-neutral-500);font-size:12px">${esc(i.date||'-')}</td>
         <td class="num" style="text-align:right;padding-right:18px;color:var(--color-accent-300)">${fmtPlain(i.amount)}</td>
@@ -2697,6 +2789,7 @@ window.renderConfigPanel=async function(){
   if(ca)ca.innerHTML=[
     {t:'Limpiar quincena actual',d:`Borra ingresos y movimientos de ${MN[CP.m]} Q${CP.q}.`,b:'Limpiar',f:'cleanPeriod'},
     {t:`Limpiar todo el año ${CY}`,d:'Borra los 24 períodos del año seleccionado.',b:'Limpiar año',f:'cleanYear'},
+    {t:'Recalcular sobrantes',d:'Iguala cada sobrante al saldo de cierre real de la quincena anterior, en todo el historial.',b:'Recalcular',f:'resyncSobrantes'},
     {t:'Corregir sobrantes huérfanos',d:'Elimina transferencias en quincenas sin ingreso registrado.',b:'Corregir',f:'fixSobrantes'},
     {t:'Limpiar TODO',d:'Borra todos tus períodos en todos los años.',b:'Borrar todo',f:'cleanAll',danger:true},
   ].map(a=>`<div class="action-row">
@@ -2713,12 +2806,12 @@ function renderAjusteInfo(){
   const tot=document.getElementById('ajuste-total');
   if(tot)tot.textContent='Total '+(ajusteTotal()>=0?'+':'−')+fmtPlain(ajusteTotal());
   if(!el)return;
-  if(!AJUSTE_LISTA.length){el.innerHTML='<div style="font-size:12px;color:var(--color-neutral-600)">Sin nivelaciones registradas.</div>';return;}
+  if(!AJUSTE_LISTA.length){el.innerHTML='<div style="font-size:12px;color:var(--color-neutral-500)">Sin nivelaciones registradas.</div>';return;}
   el.innerHTML=AJUSTE_LISTA.slice().reverse().map(e=>`
     <div style="display:flex;align-items:center;gap:10px;padding:7px 11px;border-radius:7px;background:var(--color-bg);font-size:12px">
       <span class="num" style="min-width:84px;color:var(--color-accent-300)">${e.monto>=0?'+':'−'}${fmtPlain(e.monto)}</span>
       <span style="flex:1;color:var(--color-neutral-400);min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(e.nota||'Sin descripción')}</span>
-      <span class="num" style="font-size:10.5px;color:var(--color-neutral-600)">${esc(e.fecha)}</span>
+      <span class="num" style="font-size:10.5px;color:var(--color-neutral-500)">${esc(e.fecha)}</span>
       <button class="btn btn-icon btn-ghost" onclick="quitarAjusteItem(${e.id})" title="Eliminar"><i class="ph ph-x"></i></button>
     </div>`).join('');
 }
@@ -2787,6 +2880,12 @@ window.cleanAll=function(){
     toast('Todos los períodos eliminados');
     renderConfigPanel();
   },true);
+};
+window.resyncSobrantes=async function(){
+  toast('Recalculando sobrantes…');
+  const n=await recalcularSobrantes();
+  toast(n>0?`${n} sobrante${n!==1?'s':''} corregido${n!==1?'s':''}`:'Todos los sobrantes ya coincidían con el cierre');
+  renderPanel();
 };
 window.fixSobrantes=function(){
   askConfirm('Corregir sobrantes huérfanos','Elimina transferencias en quincenas sin ingreso registrado, en todos los años.','Corregir',async()=>{
@@ -2909,7 +3008,7 @@ window.showChangelog=function(){
     <div style="padding-bottom:12px">
       <div style="display:flex;align-items:baseline;gap:10px">
         <span class="tag tag-accent">v${v.ver}</span>
-        <span class="num" style="font-size:11px;color:var(--color-neutral-600)">${v.date}</span>
+        <span class="num" style="font-size:11px;color:var(--color-neutral-500)">${v.date}</span>
       </div>
       <ul style="margin:8px 0 0;padding-left:18px;font-size:12.5px;color:var(--color-neutral-400);line-height:1.6">
         ${v.changes.map(c=>`<li>${esc(c)}</li>`).join('')}
