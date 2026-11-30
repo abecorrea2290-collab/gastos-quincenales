@@ -4,6 +4,10 @@ Todos los cambios importantes de la app se documentan aquí. El detalle de cada 
 
 ---
 
+## [2.10.2] - 2026-11-30 — No arrastrar plata por quincenas vacías
+- Corrige 2.10.1: una quincena sin nada registrado (ni salario ni movimientos) corta la cadena; ya no aparece saldo que se gastó sin anotarse.
+- Una quincena sin salario pero con movimientos sigue en la cadena.
+
 ## [2.10.1] - 2026-11-30 — El saldo cruza los meses sin registrar
 - Las quincenas pasadas sin salario registrado reciben y pasan el saldo de la anterior; antes un hueco en el historial lo borraba.
 - Resumen anual por mes: viene de antes + ingresos − gastos = saldo al cierre, con el ahorro del mes aparte.
