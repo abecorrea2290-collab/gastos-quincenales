@@ -21,7 +21,7 @@
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.5.0</title>
+<title>Gastos GQ v2.6.0</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -490,6 +490,84 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   .items-tbl .td-act .btn-icon{width:32px;height:32px}
   .td-meta-mob{display:block;font-size:10.5px;color:var(--color-neutral-500);margin-top:2px}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   PLANEACIÓN — tabla de flujo de caja
+   La tabla vive en un contenedor con scroll propio: así la cabecera, la
+   fila de totales y la columna "Período" quedan fijas (position:sticky
+   respecto del contenedor) al desplazarse en cualquier dirección.
+   ══════════════════════════════════════════════════════════════════════ */
+.plan-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.plan-acciones{display:flex;gap:8px;flex-wrap:wrap}
+.plan-leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--color-neutral-500)}
+.plan-leyenda span{display:inline-flex;align-items:center;gap:5px}
+.plan-ancla-dot{width:7px;height:7px;border-radius:50%;background:var(--st-activo);display:inline-block;margin-right:6px;flex:none;vertical-align:1px}
+.plan-scroll{overflow:auto;max-height:calc(100vh - 250px);max-height:calc(100dvh - 250px)}
+.plan-tbl{border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%}
+.plan-tbl th,.plan-tbl td{padding:9px 12px;white-space:nowrap;text-align:left;border-bottom:1px solid color-mix(in srgb, var(--color-text) 7%, transparent)}
+.plan-tbl .num{text-align:right;font-variant-numeric:tabular-nums}
+/* Los nombres de concepto parten en dos líneas en vez de cortarse */
+.plan-tbl thead th{position:sticky;top:0;z-index:2;background:var(--color-surface);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-400);font-weight:500;white-space:normal;min-width:92px;max-width:130px;line-height:1.3;vertical-align:bottom;border-bottom-color:var(--color-divider)}
+.plan-tbl thead .plan-per{min-width:0}
+.plan-tbl .plan-per{position:sticky;left:0;z-index:1;background:var(--color-surface);font-weight:500;cursor:pointer;box-shadow:1px 0 0 var(--color-divider)}
+.plan-tbl thead .plan-per,.plan-tbl tfoot .plan-per{z-index:3}
+.plan-tbl tfoot th,.plan-tbl tfoot td{position:sticky;bottom:0;z-index:2;background:#1b1d2c;font-weight:600;border-top:1px solid var(--color-divider);border-bottom:0}
+.plan-tbl .plan-qh{white-space:normal;min-width:240px;max-width:360px;font-size:12px;color:var(--color-neutral-300);line-height:1.45}
+.plan-tbl thead .plan-qh{white-space:nowrap}
+.plan-qh-fila{display:none}
+.plan-celda,.plan-ing[data-accion]{cursor:pointer}
+.plan-celda:hover,.plan-ing[data-accion]:hover,.plan-per:hover{background:color-mix(in srgb, var(--color-accent) 12%, var(--color-surface))}
+.plan-vacia{min-width:70px}
+.plan-vacia:hover::after{content:'+';color:var(--color-neutral-400)}
+.plan-celda i{margin-right:5px;font-size:13px;vertical-align:-1px}
+.plan-pagado{color:var(--st-activo)}
+.plan-vencido{color:var(--st-cerrado);background:color-mix(in srgb, var(--st-cerrado) 10%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--st-cerrado) 45%, transparent)}
+.plan-de{font-size:10.5px;color:var(--color-neutral-500);margin-left:4px;font-weight:400;text-transform:none;letter-spacing:0}
+.plan-exced{color:#c79a6a}
+.plan-tot{color:var(--color-neutral-300)}
+.plan-proy{font-weight:600}
+.plan-neg{color:var(--st-cerrado)}
+.plan-nada{color:var(--color-neutral-600)}
+.plan-ok{color:var(--st-activo)}
+.plan-qh-venc{color:var(--st-cerrado)}
+.plan-sep{color:var(--color-neutral-600)}
+.plan-tbl tr.plan-ancla > *{background:color-mix(in srgb, var(--st-activo) 7%, var(--color-surface))}
+.plan-ing em{color:var(--color-accent-300)}
+.plan-per-venc{color:var(--st-cerrado);margin-left:6px}
+.plan-nota{font-size:11.5px;color:var(--color-neutral-500);margin:0}
+.plan-vacio .btn{white-space:nowrap}
+/* Diálogos */
+#confirm-modal{z-index:70}          /* encima de un diálogo de planeación abierto */
+.plan-dialog{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto}
+.plan-lista{display:flex;flex-direction:column;gap:6px}
+.plan-pago,.plan-concepto{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:var(--color-bg);font-size:13px}
+.plan-pago-txt,.plan-concepto-txt{flex:1;min-width:0}
+.plan-pago-txt > div:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plan-pago-sub{font-size:11.5px;color:var(--color-neutral-500);margin-top:2px}
+.plan-pago-venc{box-shadow:inset 3px 0 0 var(--st-cerrado)}
+.plan-tachado{opacity:.55}
+.plan-tachado .num{text-decoration:line-through}
+.plan-concepto-orden{display:flex;flex-direction:column}
+.plan-concepto-orden .btn-icon{width:26px;height:18px}
+.plan-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.plan-full,.plan-nuevo-c{grid-column:1 / -1}
+.plan-pista{font-size:11.5px;color:var(--color-accent-300);margin-top:5px;line-height:1.4}
+.plan-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--color-neutral-400);margin-top:8px;cursor:pointer}
+/* Móvil: "Qué hacer" pasa a una subfila bajo cada período (como columna
+   obligaría a un scroll lateral enorme) */
+@media(max-width:720px){
+  .plan-tbl th,.plan-tbl td{padding:8px 10px}
+  .plan-tbl .plan-qh{display:none}
+  .plan-qh-fila{display:table-row}
+  .plan-tbl tbody tr:has(+ .plan-qh-fila) > *{border-bottom:0}   /* la línea va bajo la subfila */
+  .plan-qh-fila td{padding:0!important}
+  .plan-qh-mob{position:sticky;left:0;width:calc(100vw - 34px);padding:0 10px 9px;white-space:normal;font-size:11.5px;line-height:1.4;color:var(--color-neutral-400);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .plan-form{grid-template-columns:minmax(0,1fr)}
+  .plan-acciones{width:100%}
+  .plan-acciones .btn{flex:1 1 auto}
+  .plan-scroll{max-height:calc(100dvh - 300px)}
+}
 </style>
 </head>
 <body>
@@ -527,6 +605,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 
     <nav class="sb-nav" id="sb-nav">
       <button class="sb-item active" data-nav="q"      onclick="sbNav('q')" title="Panel"><i class="ph ph-squares-four"></i><span class="lbl">Panel</span></button>
+      <button class="sb-item"        data-nav="plan"   onclick="sbNav('plan')" title="Planeación"><i class="ph ph-calendar-check"></i><span class="lbl">Planeación</span></button>
       <button class="sb-item"        data-nav="dash"   onclick="sbNav('dash')" title="Resumen anual"><i class="ph ph-chart-bar"></i><span class="lbl">Resumen anual</span></button>
       <button class="sb-item"        data-nav="prest"  onclick="sbNav('prest')" title="Préstamos"><i class="ph ph-credit-card"></i><span class="lbl">Préstamos</span></button>
       <button class="sb-item"        data-nav="est"    onclick="sbNav('est')" title="Estimación"><i class="ph ph-chart-line-up"></i><span class="lbl">Estimación</span></button>
@@ -580,6 +659,15 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
     <div class="panel on" id="panel-q"><div class="pad" id="panel-body"></div></div>
 
     <!-- RESUMEN ANUAL -->
+    <div class="panel" id="panel-plan">
+      <div class="pad">
+        <div>
+          <div class="page-kicker">Planeación quincenal</div>
+          <h1 style="margin:8px 0 0">Flujo de caja <span id="plan-year"></span></h1>
+        </div>
+        <div id="plan-body" style="display:flex;flex-direction:column;gap:14px"></div>
+      </div>
+    </div>
     <div class="panel" id="panel-dash">
       <div class="pad">
         <div>
@@ -761,7 +849,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
       <button data-nav="q"      class="active" onclick="sbNav('q')"><i class="ph ph-squares-four"></i>Panel</button>
       <button data-nav="dash"   onclick="sbNav('dash')"><i class="ph ph-chart-bar"></i>Resumen</button>
       <button data-nav="prest"  onclick="sbNav('prest')"><i class="ph ph-credit-card"></i>Créd.</button>
-      <button data-nav="buscar" onclick="sbNav('buscar')"><i class="ph ph-magnifying-glass"></i>Buscar</button>
+      <button data-nav="plan"   onclick="sbNav('plan')"><i class="ph ph-calendar-check"></i>Plan</button>
       <button data-nav="config" onclick="sbNav('config')"><i class="ph ph-gear"></i>Config</button>
     </nav>
   </div>
@@ -831,6 +919,7 @@ const auth = getAuth(app);
 const db   = getFirestore(app);
 
 // Fechas y quincenas: funciones puras, probadas en tests/quincenas.test.mjs
+import { initPlaneacion } from './js/planeacion.js';
 import { perKey, perDeKey, prevQ as prevQo, nextQ, cmpPer, hoyLocal, partirFecha,
          payDate as payDateStr, perDePago } from './js/quincenas.js';
 
@@ -920,6 +1009,15 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='#c07b86', ST_ACTIVO='#7fae9c', ST_PROXIMO='var(--color-neutral-600)';
 
 const CHANGELOG=[
+  { ver:'2.6.0', date:'2026-11-30', changes:[
+    'Nuevo módulo Planeación: tabla de flujo de caja con una fila por quincena (o por mes) y una columna por concepto de pago',
+    'Programa pagos con fecha, concepto, categoría, monto y nota. Cada pago cae en la quincena cuyo salario ya se recibió, igual que en el Panel (el 20 de diciembre se paga con el salario del 15)',
+    'Columna "Qué hacer este período" con los pagos pendientes; los vencidos se marcan en rojo',
+    'Disponible = el mismo saldo del Panel. Proyectado = lo que quedaría al pagar todo lo pendiente y gastar el presupuesto, arrastrando los déficits',
+    'Ingresos proyectados para las quincenas futuras, que dejan de contar cuando registras el salario real',
+    'Conceptos propios (columnas), con orden, categoría por defecto y un concepto de presupuesto (p. ej. Gastos de vida) que se compara con tus gastos del día a día',
+    'En el celular: columna Período fija, scroll lateral y "Qué hacer" bajo cada fila. "Plan" reemplaza a "Buscar" en la barra inferior (Buscar sigue arriba)',
+  ]},
   { ver:'2.5.0', date:'2026-11-30', changes:[
     'Guardar ya no puede borrar datos: cada cambio vuelve a leer la quincena en el momento de guardar, así que lo que agregaste desde otro dispositivo no se pierde',
     'Si no se puede leer o guardar (sin conexión), la app lo dice y no muestra cambios que no quedaron guardados. Antes una lectura fallida podía dejar la quincena vacía',
@@ -1451,6 +1549,7 @@ document.addEventListener('visibilitychange',()=>{
   if(!currentUser||!_ocultoDesde||Date.now()-_ocultoDesde<60000){ _ocultoDesde=0; return; }
   _ocultoDesde=0;
   for(const k of Object.keys(cache)) if(/^\d+_\d+_\d$/.test(k)||k==='_prest') delete cache[k];
+  window._planInvalidar?.();
   refreshActivePeriod().then(()=>{ if(screen==='q') renderPanel(); });
 });
 
@@ -1575,7 +1674,7 @@ window.pickAccent=function(color){
 // ══════════════════════════════════════════════════════════════════════
 //  NAVEGACIÓN
 // ══════════════════════════════════════════════════════════════════════
-const PANELS={q:'panel-q',dash:'panel-dash',prest:'panel-prest',est:'panel-est',buscar:'panel-buscar',cats:'panel-cats',config:'panel-config'};
+const PANELS={q:'panel-q',plan:'panel-plan',dash:'panel-dash',prest:'panel-prest',est:'panel-est',buscar:'panel-buscar',cats:'panel-cats',config:'panel-config'};
 
 window.sbNav=function(tab){
   if(!PANELS[tab])return;
@@ -1590,10 +1689,11 @@ window.sbNav=function(tab){
   // El segmentado de vista y el stepper de año solo aplican al Panel y al Resumen
   const seg=document.getElementById('view-seg'), yn=document.getElementById('year-nav');
   if(seg)seg.style.display=tab==='q'?'inline-flex':'none';
-  if(yn)yn.style.display=(tab==='q'||tab==='dash'||tab==='est')?'flex':'none';
+  if(yn)yn.style.display=(tab==='q'||tab==='dash'||tab==='est'||tab==='plan')?'flex':'none';
   window.scrollTo({top:0});
 
   if(tab==='q')      renderPanel();
+  else if(tab==='plan')   window.renderPlan();
   else if(tab==='dash')   renderDash();
   else if(tab==='prest')  renderPrestPanel();
   else if(tab==='est')    calcEstimacion();
@@ -1617,6 +1717,7 @@ window.changeYear=function(delta){
   marcarAnimacion();
   const yd=document.getElementById('yd'); if(yd)yd.textContent=CY;
   if(screen==='dash')renderDash();
+  else if(screen==='plan')window.renderPlan();
   else if(screen==='est')calcEstimacion();
   else renderPanel();
 };
@@ -2161,6 +2262,16 @@ function updateSidebarBalance(bal,out,pct){
   const p=document.getElementById('sb-bal-pct'); if(p)p.textContent=pct+'% usado';
   const o=document.getElementById('sb-bal-out'); if(o)o.textContent=fmtPlain(out);
   const yd=document.getElementById('yd'); if(yd)yd.textContent=CY;
+}
+// Recalcula la tarjeta lateral de la quincena que se ve en el Panel, para
+// cuando otro módulo (Planeación) cambia sus datos sin repintar el Panel
+async function refrescarSaldoLateral(){
+  if(!CP||viewMode!=='q')return;
+  const d=await getPeriodo(CY,CP.m,CP.q);
+  if(d._falla)return;
+  const totalIn=d.income+d.transferIn+(d.extraIncome||[]).reduce((a,i)=>a+i.amount,0);
+  const out=(d.items||[]).reduce((a,i)=>a+i.amount,0);
+  updateSidebarBalance(totalIn-out+ajusteDe(CY,CP.m,CP.q),out,totalIn>0?Math.round(out/totalIn*100):0);
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -3290,6 +3401,7 @@ document.addEventListener('keydown',e=>{
     if(el&&el.style.display!=='none')el.style.display='none';
   });
   document.getElementById('input-modal')?.remove();
+  document.getElementById('plan-modal')?.remove();
 });
 
 // ══════════════════════════════════════════════════════════════════════
@@ -3383,6 +3495,18 @@ window.installPWA=async()=>{
 // ══════════════════════════════════════════════════════════════════════
 //  PWA — service worker
 // ══════════════════════════════════════════════════════════════════════
+// Módulo de planeación: recibe Firestore y las funciones de la app en vez de
+// importarlas, para usar exactamente la misma lógica de guardado
+initPlaneacion({
+  db, doc, getDoc, setDoc, deleteDoc, getDocs, collection, runTransaction, serverTimestamp,
+  userRef, loadYear, modificarPeriodo, guardar, ErrorGuardado, nuevoId, limpiarTexto, evalMoney,
+  activa:()=>ACTIVE||getActivePeriod(), anio:()=>CY, categorias:()=>CATS,
+  ajustes:()=>{const o={};for(const e of AJUSTE_LISTA) if(e.per) o[e.per]=(o[e.per]||0)+e.monto;return o;},
+  esc, fmtPlain, toast, askConfirm, spinner, MN, MN_S,
+  irAQuincena:(y,m,q)=>window._jumpToPeriod(y,m,q),
+  refrescarLateral:refrescarSaldoLateral,
+});
+
 if('serviceWorker' in navigator){
   window.addEventListener('load',()=>{
     navigator.serviceWorker.register('/sw.js')

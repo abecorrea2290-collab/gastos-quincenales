@@ -1,0 +1,585 @@
+// ══════════════════════════════════════════════════════════════════════
+//  Planeación — interfaz (panel, tabla y diálogos)
+//
+//  Recibe de index.html un objeto `api` con Firestore y las funciones de la
+//  app (guardar, modificarPeriodo, esc, toast…): así no duplica lógica y la
+//  copia de prueba (tools/harness.mjs) puede reemplazar Firebase.
+//
+//  Datos (docs/diseno-planeacion.md §4), todo bajo usuarios/{uid}/:
+//    config/conceptos        {lista:[{id,nombre,orden,cat,tipo,activo}]}
+//    pagosProgramados/{id}   {fecha,per,conceptoId,cat,monto,nota,estado,…}
+//    ingresosPlan/{id}       {fecha,per,desc,monto}
+//
+//  Seguridad: ningún texto del usuario va dentro de un onclick; los eventos
+//  se delegan por data-accion y todo texto pasa por esc() al pintarse.
+// ══════════════════════════════════════════════════════════════════════
+import { construirTabla } from './planeacion-core.js';
+import { perKey, perDeKey, perDePago, cmpPer, hoyLocal, payDate, partirFecha } from './quincenas.js';
+
+let A = null;
+const E = { agrupar: 'q', conceptos: [], pagos: [], plan: [], cargado: false, tabla: null };
+const MAX = 100000000;
+
+const rutaConceptos = () => `${A.userRef()}/config/conceptos`;
+const rutaPagos = () => `${A.userRef()}/pagosProgramados`;
+const rutaPlan = () => `${A.userRef()}/ingresosPlan`;
+const idDoc = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const num = n => A.fmtPlain(n).replace('$ ', '');
+const nomPer = (k, largo) => { const p = perDeKey(k); return `${(largo ? A.MN : A.MN_S)[p.m]} Q${p.q}${p.y !== A.anio() ? ' ' + p.y : ''}`; };
+const fechaCorta = f => { const { m, d } = partirFecha(f); return `${d} ${A.MN_S[m].toLowerCase()}`; };
+const concepto = id => E.conceptos.find(c => c.id === id);
+
+export function initPlaneacion(api) {
+  A = api;
+  window.renderPlan = renderPlan;
+  window._planInvalidar = () => { E.cargado = false; };
+}
+
+// ── Datos ─────────────────────────────────────────────────────────────
+async function cargar() {
+  const [c, p, i] = await Promise.all([
+    A.getDoc(A.doc(A.db, rutaConceptos())),
+    A.getDocs(A.collection(A.db, rutaPagos())),
+    A.getDocs(A.collection(A.db, rutaPlan())),
+  ]);
+  E.conceptos = c.exists() ? (c.data().lista || []) : [];
+  E.pagos = p.docs.map(d => ({ id: d.id, ...d.data() }));
+  E.plan = i.docs.map(d => ({ id: d.id, ...d.data() }));
+  E.cargado = true;
+}
+
+// Lee y reescribe la lista de conceptos en una transacción (no pisa cambios
+// hechos desde otro dispositivo)
+async function modificarConceptos(fn) {
+  const ref = A.doc(A.db, rutaConceptos());
+  let lista;
+  try {
+    lista = await A.runTransaction(A.db, async tx => {
+      const s = await tx.get(ref);
+      const l = s.exists() ? (s.data().lista || []) : [];
+      fn(l);
+      tx.set(ref, { lista: l, updatedAt: A.serverTimestamp() });
+      return l;
+    });
+  } catch (e) { throw new A.ErrorGuardado(e && e.message || 'error'); }
+  E.conceptos = lista;
+  return lista;
+}
+
+// Escribe un pago leyendo antes su estado: un pago ya pagado no se edita
+// ni se borra desde aquí (Fase 4: primero se desmarca)
+async function modificarPago(id, fn) {
+  const ref = A.doc(A.db, `${rutaPagos()}/${id}`);
+  let res;
+  try {
+    res = await A.runTransaction(A.db, async tx => {
+      const s = await tx.get(ref);
+      const actual = s.exists() ? s.data() : null;
+      if (actual && actual.estado === 'pagado') return { bloqueado: true };
+      const nuevo = fn(actual);
+      if (nuevo === null) tx.delete(ref); else tx.set(ref, nuevo);
+      return { nuevo };
+    });
+  } catch (e) { throw new A.ErrorGuardado(e && e.message || 'error'); }
+  if (res.bloqueado) return 'pagado';
+  E.pagos = E.pagos.filter(p => p.id !== id);
+  if (res.nuevo) E.pagos.push({ id, ...res.nuevo });
+  return 'ok';
+}
+
+// ── Render del panel ──────────────────────────────────────────────────
+async function renderPlan() {
+  const body = document.getElementById('plan-body');
+  if (!body) return;
+  const yEl = document.getElementById('plan-year'); if (yEl) yEl.textContent = A.anio();
+  if (!E.cargado) body.innerHTML = A.spinner('Cargando planeación…');
+  try {
+    if (!E.cargado) await cargar();
+    const y = A.anio(), ancla = A.activa();
+    const periodos = {};
+    // La cadena del proyectado arranca en la quincena activa: si se mira un
+    // año posterior, también hay que leer los años intermedios
+    for (let a = Math.min(y, ancla.y); a <= y; a++)
+      for (const { mi, q, d } of await A.loadYear(a)) periodos[`${a}_${mi}_${q}`] = d;
+    E.tabla = construirTabla({
+      periodos, pagos: E.pagos, ingresosPlan: E.plan, conceptos: E.conceptos, ajustes: A.ajustes(),
+      hoy: hoyLocal(), desde: { y, m: 0, q: 1 }, hasta: { y, m: 11, q: 2 }, ancla, agrupar: E.agrupar,
+    });
+  } catch (e) {
+    console.error(e);
+    body.innerHTML = `<div class="empty">No se pudo cargar la planeación. Revisa tu conexión.</div>`;
+    return;
+  }
+  body.innerHTML = barra() + (E.conceptos.length ? tablaHTML(E.tabla) : vacio());
+  body.onclick = alClic;
+  A.refrescarLateral?.();
+  // Llevar a la vista la quincena en curso
+  const fila = body.querySelector('tr.plan-ancla');
+  const caja = body.querySelector('.plan-scroll');
+  if (fila && caja && caja.scrollHeight > caja.clientHeight) caja.scrollTop = Math.max(0, fila.offsetTop - 60);
+}
+
+function barra() {
+  const seg = (v, t) => `<button class="seg-opt${E.agrupar === v ? ' on' : ''}" data-accion="agrupar" data-v="${v}">${t}</button>`;
+  return `<section class="plan-barra">
+    <div class="seg">${seg('q', 'Quincena')}${seg('m', 'Mes')}</div>
+    <div class="plan-acciones">
+      <button class="btn btn-primary" data-accion="nuevo-pago"><i class="ph ph-plus"></i> Pago programado</button>
+      <button class="btn btn-secondary" data-accion="nuevo-ingreso"><i class="ph ph-plus"></i> Ingreso</button>
+      <button class="btn btn-secondary" data-accion="conceptos"><i class="ph ph-columns"></i> Conceptos</button>
+    </div>
+  </section>
+  <div class="plan-leyenda">
+    <span><i class="ph ph-check-circle" style="color:var(--st-activo)"></i>Pagado</span>
+    <span><i class="ph ph-warning" style="color:var(--st-cerrado)"></i>Vencido sin pagar</span>
+    <span><em>5.000.000*</em> Ingreso proyectado</span>
+    <span><span class="plan-ancla-dot"></span>Quincena en curso</span>
+  </div>`;
+}
+
+function vacio() {
+  return `<div class="sec plan-vacio">
+    <h4 style="margin:0 0 6px">Arma tu flujo de caja</h4>
+    <p style="font-size:13px;color:var(--color-neutral-400);margin:0 0 14px">Cada <strong>concepto</strong> es una columna de la tabla: una cuota, el pago de las tarjetas, el fondo de emergencia… Luego programas los pagos con su fecha y la tabla muestra si el plan alcanza.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-primary" data-accion="conceptos-sugeridos"><i class="ph ph-magic-wand"></i> Empezar con conceptos sugeridos</button>
+      <button class="btn btn-secondary" data-accion="conceptos">Crear los míos</button>
+    </div>
+  </div>`;
+}
+
+function queHacerHTML(f) {
+  if (!f.queHacer.length) return f.todoPagado ? `<span class="plan-ok"><i class="ph ph-check-circle"></i> Todo pagado</span>` : '<span class="plan-nada">—</span>';
+  return f.queHacer.map(x => `<span class="${x.vencido ? 'plan-qh-venc' : ''}">${x.vencido ? '<i class="ph ph-warning"></i> ' : ''}${A.esc(x.texto)}: <span class="num">${num(x.monto)}</span></span>`).join('<span class="plan-sep"> · </span>');
+}
+
+function celdaHTML(f, c) {
+  const x = f.celdas[c.id];
+  const attrs = `data-accion="celda" data-per="${f.per}" data-c="${A.esc(c.id)}"`;
+  if (!x) return `<td class="num plan-celda plan-vacia" ${attrs}></td>`;
+  if (x.tipo === 'presupuesto') {
+    const exced = x.estado === 'excedido' ? ' plan-exced' : '';
+    const det = x.real && x.presupuesto ? `<span class="plan-de">/ ${num(x.presupuesto)}</span>` : '';
+    return `<td class="num plan-celda${exced}" ${attrs}>${num(x.monto)}${det}</td>`;
+  }
+  const ic = x.estado === 'pagado' ? '<i class="ph ph-check-circle"></i>' : x.estado === 'vencido' ? '<i class="ph ph-warning"></i>' : '';
+  const parcial = x.estado === 'parcial' ? `<span class="plan-de">${x.pagos.length - x.pendientes}/${x.pagos.length}</span>` : '';
+  return `<td class="num plan-celda plan-${x.estado}" ${attrs}>${ic}${num(x.monto)}${parcial}</td>`;
+}
+
+// Una fila sin ingreso, sin pagos y sin saldo no aporta nada
+const filaVacia = f => !f.ingreso && !f.totalPagos && !f.disponible && !f.proyectado && !f.queHacer.length;
+
+function tablaHTML(T0) {
+  // Se ocultan las filas vacías del comienzo del año (p. ej. los meses antes
+  // de empezar a usar la app). Son ceros: los totales no cambian.
+  const primera = T0.filas.findIndex(f => !filaVacia(f));
+  const ocultas = primera > 0 ? T0.filas.slice(0, primera) : [];
+  const T = { ...T0, filas: primera > 0 ? T0.filas.slice(primera) : T0.filas };
+  const cols = T.columnas;
+  const ncol = 6 + cols.length;
+  const etiqueta = f => f.mes ? `${A.MN[f.p.m]}` : `${A.MN_S[f.p.m]} Q${f.p.q}`;
+  const saldo = v => v === null ? '<span class="plan-nada">—</span>' : `<span class="${v < 0 ? 'plan-neg' : ''}">${v < 0 ? '−' : ''}${num(v)}</span>`;
+  const filas = T.filas.map(f => `
+    <tr class="${f.esAncla ? 'plan-ancla' : ''}${f.real ? '' : ' plan-futura'}">
+      <th class="plan-per" scope="row" data-accion="ir" data-per="${f.mes ? f.pers[0] : f.per}">
+        ${f.esAncla ? '<span class="plan-ancla-dot"></span>' : ''}${etiqueta(f)}
+        ${f.nPend && f.queHacer.some(q => q.vencido) ? '<i class="ph ph-warning plan-per-venc"></i>' : ''}
+      </th>
+      <td class="plan-qh">${queHacerHTML(f)}</td>
+      <td class="num plan-ing" ${f.mes ? '' : `data-accion="ingreso" data-per="${f.per}"`}>${f.usaPlan ? `<em>${num(f.ingreso)}*</em>` : num(f.ingreso)}</td>
+      ${cols.map(c => celdaHTML(f, c)).join('')}
+      <td class="num plan-tot">${num(f.totalPagos)}</td>
+      <td class="num">${saldo(f.disponible)}</td>
+      <td class="num plan-proy">${saldo(f.proyectado)}</td>
+    </tr>
+    ${f.queHacer.length || f.todoPagado ? `<tr class="plan-qh-fila${f.esAncla ? ' plan-ancla' : ''}"><td colspan="${ncol}"><div class="plan-qh-mob">${queHacerHTML(f)}</div></td></tr>` : ''}`).join('');
+  const t = T.totales;
+  return `<section class="sec-flush plan-caja">
+    <div class="plan-scroll"><table class="plan-tbl">
+      <thead><tr>
+        <th class="plan-per" scope="col">${E.agrupar === 'm' ? 'Mes' : 'Período'}</th>
+        <th class="plan-qh" scope="col">Qué hacer este período</th>
+        <th class="num" scope="col">Ingreso total</th>
+        ${cols.map(c => `<th class="num" scope="col" title="${A.esc(c.nombre)}">${A.esc(c.nombre)}${c.tipo === 'presupuesto' ? ' <span class="plan-de">(presup.)</span>' : ''}</th>`).join('')}
+        <th class="num" scope="col">Total pagos</th>
+        <th class="num" scope="col">Disponible</th>
+        <th class="num" scope="col">Proyectado</th>
+      </tr></thead>
+      <tbody>${filas}</tbody>
+      <tfoot><tr>
+        <th class="plan-per" scope="row">Total</th>
+        <td class="plan-qh">${t.nPend ? `${t.nPend} pendiente${t.nPend !== 1 ? 's' : ''} · <span class="num">${num(t.pendientes)}</span>` : '<span class="plan-ok"><i class="ph ph-check-circle"></i> Sin pendientes</span>'}</td>
+        <td class="num">${num(t.ingreso)}</td>
+        ${cols.map(c => `<td class="num">${num(t.celdas[c.id])}</td>`).join('')}
+        <td class="num">${num(t.totalPagos)}</td>
+        <td class="num" title="Al cierre del rango">${saldo(t.disponible)}</td>
+        <td class="num plan-proy" title="Al cierre del rango">${saldo(t.proyectado)}</td>
+      </tr></tfoot>
+    </table></div>
+  </section>
+  ${ocultas.length ? `<p class="plan-nota">${ocultas[0].mes ? A.MN[ocultas[0].p.m] : A.MN_S[ocultas[0].p.m] + ' Q' + ocultas[0].p.q} a ${ocultas.at(-1).mes ? A.MN[ocultas.at(-1).p.m] : A.MN_S[ocultas.at(-1).p.m] + ' Q' + ocultas.at(-1).p.q}: sin datos (ocultas).</p>` : ''}
+  <p class="plan-nota">Disponible = saldo del Panel (ingresos + sobrante − gastos). Proyectado = lo que quedaría al pagar todo lo pendiente y gastar el presupuesto; los déficits se arrastran. Toca una celda para ver o agregar pagos.</p>`;
+}
+
+// ── Eventos del panel ─────────────────────────────────────────────────
+async function alClic(ev) {
+  const el = ev.target.closest('[data-accion]');
+  if (!el) return;
+  const a = el.dataset.accion;
+  if (a === 'agrupar') { E.agrupar = el.dataset.v; renderPlan(); }
+  else if (a === 'nuevo-pago') dialogoPago();
+  else if (a === 'nuevo-ingreso') dialogoIngreso();
+  else if (a === 'conceptos') dialogoConceptos();
+  else if (a === 'conceptos-sugeridos') await crearSugeridos();
+  else if (a === 'celda') dialogoCelda(el.dataset.per, el.dataset.c);
+  else if (a === 'ingreso') dialogoIngresosPer(el.dataset.per);
+  else if (a === 'ir') { const p = perDeKey(el.dataset.per); A.irAQuincena(p.y, p.m, p.q); }
+}
+
+// ── Diálogos ──────────────────────────────────────────────────────────
+function abrir(html, alMontar) {
+  cerrar();
+  const el = document.createElement('div');
+  el.className = 'dialog-backdrop'; el.id = 'plan-modal';
+  el.innerHTML = `<div class="dialog plan-dialog" role="dialog" aria-modal="true">${html}</div>`;
+  el.addEventListener('click', ev => { if (ev.target === el) cerrar(); });
+  document.body.appendChild(el);
+  if (alMontar) alMontar(el);
+  setTimeout(() => el.querySelector('input:not([type=hidden]),select')?.focus(), 60);
+  return el;
+}
+function cerrar() { document.getElementById('plan-modal')?.remove(); }
+const val = (el, sel) => el.querySelector(sel).value;
+
+// Celdas: los pagos de un concepto en una quincena (o mes)
+function dialogoCelda(perK, cid) {
+  const c = concepto(cid);
+  const f = E.tabla.filas.find(x => x.per === perK);
+  if (!c || !f) return;
+  const x = f.celdas[cid];
+  const pagos = (x ? x.pagos : []).slice().sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+  const hoy = hoyLocal();
+  const fila = p => {
+    const pagado = p.estado === 'pagado';
+    const venc = !pagado && p.fecha < hoy;
+    return `<div class="plan-pago${venc ? ' plan-pago-venc' : ''}">
+      <div class="plan-pago-txt">
+        <div>${fechaCorta(p.fecha)} · ${A.esc(p.nota || c.nombre)}</div>
+        <div class="plan-pago-sub">${pagado ? `<i class="ph ph-check-circle" style="color:var(--st-activo)"></i> Pagado ${p.fechaReal ? fechaCorta(p.fechaReal) : ''}` : venc ? '<i class="ph ph-warning"></i> Vencido' : 'Pendiente'}${p.cat ? ' · ' + A.esc(p.cat) : ''}</div>
+      </div>
+      <span class="num">${num(pagado ? (p.montoReal ?? p.monto) : p.monto)}</span>
+      ${pagado ? '' : `<button class="btn btn-icon btn-ghost" data-accion="editar" data-id="${A.esc(p.id)}" title="Editar"><i class="ph ph-pencil-simple"></i></button>
+      <button class="btn btn-icon btn-ghost" data-accion="borrar" data-id="${A.esc(p.id)}" title="Eliminar" style="color:var(--color-neutral-400)"><i class="ph ph-trash"></i></button>`}
+    </div>`;
+  };
+  const presup = c.tipo === 'presupuesto' && x && x.real
+    ? `<p class="dialog-body" style="margin:0">Gastado a mano en ${f.mes ? 'el mes' : 'la quincena'} (sin contar pagos programados): <strong class="num">${num(x.monto)}</strong> de <span class="num">${num(x.presupuesto)}</span> presupuestados.</p>` : '';
+  const destino = f.mes ? f.pers[0] : perK;
+  abrir(`<div class="dialog-title">${A.esc(c.nombre)} · ${f.mes ? A.MN[f.p.m] : nomPer(perK, true)}</div>
+    ${presup}
+    <div class="plan-lista">${pagos.length ? pagos.map(fila).join('') : `<div class="empty" style="padding:14px">Sin ${c.tipo === 'presupuesto' ? 'presupuesto' : 'pagos'} en este período</div>`}</div>
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" data-accion="cerrar">Cerrar</button>
+      <button class="btn btn-primary" data-accion="agregar"><i class="ph ph-plus"></i> ${c.tipo === 'presupuesto' ? 'Presupuesto' : 'Pago'} aquí</button>
+    </div>`, el => {
+    el.addEventListener('click', async ev => {
+      const b = ev.target.closest('[data-accion]'); if (!b) return;
+      const a = b.dataset.accion;
+      if (a === 'cerrar') cerrar();
+      else if (a === 'agregar') dialogoPago(null, { conceptoId: cid, fecha: payDate(perDeKey(destino)) });
+      else if (a === 'editar') dialogoPago(E.pagos.find(p => p.id === b.dataset.id));
+      else if (a === 'borrar') borrarPago(b.dataset.id);
+    });
+  });
+}
+
+function borrarPago(id) {
+  const p = E.pagos.find(x => x.id === id); if (!p) return;
+  cerrar();
+  A.askConfirm('Eliminar pago programado', `${concepto(p.conceptoId)?.nombre || 'Pago'} del ${fechaCorta(p.fecha)} por ${A.fmtPlain(p.monto)}.`, 'Eliminar', async () => {
+    let r;
+    if (!await A.guardar(async () => { r = await modificarPago(id, () => null); })) return;
+    A.toast(r === 'pagado' ? 'Ese pago ya está marcado como pagado: desmárcalo primero' : 'Pago eliminado');
+    renderPlan();
+  }, true);
+}
+
+function opcionesConceptos(sel) {
+  const activos = E.conceptos.filter(c => c.activo !== false || c.id === sel).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+  return activos.map(c => `<option value="${A.esc(c.id)}"${c.id === sel ? ' selected' : ''}>${A.esc(c.nombre)}${c.tipo === 'presupuesto' ? ' (presupuesto)' : ''}</option>`).join('')
+    + `<option value="__nuevo">+ Nuevo concepto…</option>`;
+}
+function opcionesCats(sel) {
+  const cats = A.categorias().slice();
+  if (sel && !cats.includes(sel)) cats.unshift(sel);
+  return cats.map(c => `<option${c === sel ? ' selected' : ''}>${A.esc(c)}</option>`).join('');
+}
+// Explica en qué quincena cae una fecha (regla del salario, decisión C1)
+function pistaPer(fecha) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) return '';
+  const p = perDePago(fecha);
+  return `Cae en <strong>${A.MN[p.m]} Q${p.q}${p.y !== partirFecha(fecha).y ? ' ' + p.y : ''}</strong> · se paga con el salario del ${fechaCorta(payDate(p))}`;
+}
+
+// Crear o editar un pago programado
+function dialogoPago(pago, pre = {}) {
+  const ed = !!pago;
+  const p = pago || { fecha: pre.fecha || hoyLocal(), conceptoId: pre.conceptoId || (E.conceptos.find(c => c.activo !== false && c.tipo !== 'presupuesto') || E.conceptos[0] || {}).id, monto: 0, nota: '' };
+  const c0 = concepto(p.conceptoId);
+  abrir(`<div class="dialog-title">${ed ? 'Editar pago programado' : 'Nuevo pago programado'}</div>
+    <div class="plan-form">
+      <div class="field"><label>Fecha programada</label><input class="input num" type="date" id="pp-fecha" value="${A.esc(p.fecha)}"><div class="plan-pista" id="pp-pista">${pistaPer(p.fecha)}</div></div>
+      <div class="field"><label>Concepto (columna)</label><select class="input" id="pp-concepto">${opcionesConceptos(p.conceptoId)}</select></div>
+      <div class="field plan-nuevo-c" id="pp-nuevo" hidden>
+        <label>Nombre del nuevo concepto</label><input class="input" id="pp-nuevo-nombre" maxlength="40" placeholder="Cuota crédito nuevo">
+        <label class="plan-check"><input type="checkbox" id="pp-nuevo-presup"> Es un presupuesto (p. ej. Gastos de vida): se compara con tus gastos del día a día</label>
+      </div>
+      <div class="field"><label>Categoría del gasto</label><select class="input" id="pp-cat">${opcionesCats(p.cat || c0?.cat || A.categorias()[0])}</select></div>
+      <div class="field"><label>Monto programado (COP)</label><input class="input num" type="text" inputmode="text" id="pp-monto" value="${p.monto ? A.esc(num(p.monto)) : ''}" placeholder="0" oninput="onMoneyInput(this)"><div class="sum-preview"></div></div>
+      <div class="field plan-full"><label>Nota (aparece en "Qué hacer")</label><input class="input" id="pp-nota" maxlength="80" value="${A.esc(p.nota || '')}" placeholder="Abonar a la 2095"></div>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" data-accion="cerrar">Cancelar</button>
+      <button class="btn btn-primary" data-accion="guardar">${ed ? 'Guardar cambios' : 'Programar pago'}</button>
+    </div>`, el => {
+    const fecha = el.querySelector('#pp-fecha'), sel = el.querySelector('#pp-concepto');
+    fecha.addEventListener('input', () => { el.querySelector('#pp-pista').innerHTML = pistaPer(fecha.value); });
+    sel.addEventListener('change', () => {
+      el.querySelector('#pp-nuevo').hidden = sel.value !== '__nuevo';
+      const c = concepto(sel.value);
+      if (c && c.cat) { const cs = el.querySelector('#pp-cat'); if ([...cs.options].some(o => o.value === c.cat)) cs.value = c.cat; }
+    });
+    if (!E.conceptos.length) { sel.value = '__nuevo'; el.querySelector('#pp-nuevo').hidden = false; }
+    el.addEventListener('click', async ev => {
+      const b = ev.target.closest('[data-accion]'); if (!b) return;
+      if (b.dataset.accion === 'cerrar') { cerrar(); return; }
+      if (b.dataset.accion !== 'guardar') return;
+      const f = val(el, '#pp-fecha'), monto = A.evalMoney(val(el, '#pp-monto'));
+      const nota = A.limpiarTexto(val(el, '#pp-nota')).slice(0, 80), cat = val(el, '#pp-cat');
+      let cid = sel.value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) { A.toast('La fecha programada es obligatoria'); return; }
+      if (!(monto > 0) || monto > MAX) { A.toast('Ingresa un monto entre $ 1 y $ 100.000.000'); return; }
+      b.disabled = true;
+      const ok = await A.guardar(async () => {
+        if (cid === '__nuevo') {
+          const nombre = A.limpiarTexto(val(el, '#pp-nuevo-nombre')).slice(0, 40);
+          const presup = el.querySelector('#pp-nuevo-presup').checked;
+          const err = validarConcepto(nombre, presup);
+          if (err) { A.toast(err); throw new A.ErrorGuardado('limite'); }
+          cid = idDoc();
+          await modificarConceptos(l => l.push({ id: cid, nombre, orden: l.length, cat, tipo: presup ? 'presupuesto' : 'pago', activo: true }));
+        }
+        const id = ed ? pago.id : idDoc();
+        const r = await modificarPago(id, actual => ({
+          ...(actual || { creado: Date.now(), estado: 'pendiente' }),
+          fecha: f, per: perKey(perDePago(f)), conceptoId: cid, cat, monto, nota, actualizado: Date.now(),
+        }));
+        if (r === 'pagado') { A.toast('Ese pago ya está marcado como pagado: desmárcalo primero'); throw new A.ErrorGuardado('limite'); }
+      });
+      b.disabled = false;
+      if (!ok) return;
+      cerrar();
+      A.toast(`${ed ? 'Pago actualizado' : 'Pago programado'} en ${nomPer(perKey(perDePago(f)), true)}`);
+      renderPlan();
+    });
+  });
+}
+
+function validarConcepto(nombre, presup, idPropio) {
+  if (!nombre) return 'Escribe el nombre del concepto';
+  if (E.conceptos.some(c => c.id !== idPropio && c.nombre.toLowerCase() === nombre.toLowerCase())) return 'Ya existe un concepto con ese nombre';
+  if (presup && E.conceptos.some(c => c.id !== idPropio && c.tipo === 'presupuesto' && c.activo !== false)) return 'Solo puede haber un concepto de presupuesto activo';
+  return '';
+}
+
+// Ingresos: en quincenas actuales o pasadas son reales (ingreso adicional en
+// el Panel); en las futuras son una proyección hasta que llegue el salario
+function dialogoIngreso(pre = {}) {
+  const destino = f => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f || '')) return '';
+    const p = perDePago(f);
+    return cmpPer(p, A.activa()) <= 0
+      ? `Se registra como <strong>ingreso adicional real</strong> de ${A.MN[p.m]} Q${p.q} (lo verás también en el Panel)`
+      : `Se registra como <strong>ingreso proyectado</strong> de ${A.MN[p.m]} Q${p.q}. Deja de contar cuando registres el salario real en el Panel.`;
+  };
+  const f0 = pre.fecha || hoyLocal();
+  abrir(`<div class="dialog-title">Nuevo ingreso</div>
+    <div class="plan-form">
+      <div class="field"><label>Fecha</label><input class="input num" type="date" id="pi-fecha" value="${A.esc(f0)}"></div>
+      <div class="field"><label>Monto (COP)</label><input class="input num" type="text" inputmode="text" id="pi-monto" placeholder="0" oninput="onMoneyInput(this)"><div class="sum-preview"></div></div>
+      <div class="field plan-full"><label>Descripción</label><input class="input" id="pi-desc" maxlength="60" placeholder="Salario, prima, freelance…" value="Salario"></div>
+      <div class="plan-pista plan-full" id="pi-pista">${destino(f0)}</div>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" data-accion="cerrar">Cancelar</button>
+      <button class="btn btn-primary" data-accion="guardar">Agregar ingreso</button>
+    </div>`, el => {
+    const fe = el.querySelector('#pi-fecha');
+    fe.addEventListener('input', () => { el.querySelector('#pi-pista').innerHTML = destino(fe.value); });
+    el.addEventListener('click', async ev => {
+      const b = ev.target.closest('[data-accion]'); if (!b) return;
+      if (b.dataset.accion === 'cerrar') { cerrar(); return; }
+      if (b.dataset.accion !== 'guardar') return;
+      const f = fe.value, monto = A.evalMoney(val(el, '#pi-monto')), desc = A.limpiarTexto(val(el, '#pi-desc')).slice(0, 60) || 'Ingreso';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) { A.toast('La fecha es obligatoria'); return; }
+      if (!(monto > 0) || monto > MAX) { A.toast('Ingresa un monto entre $ 1 y $ 100.000.000'); return; }
+      const p = perDePago(f), real = cmpPer(p, A.activa()) <= 0;
+      b.disabled = true;
+      const ok = await A.guardar(async () => {
+        if (real) {
+          await A.modificarPeriodo(p.y, p.m, p.q, d => { d.extraIncome.push({ id: A.nuevoId(), desc, amount: monto, date: f }); });
+        } else {
+          const id = idDoc(), doc = { fecha: f, per: perKey(p), desc, monto };
+          try { await A.setDoc(A.doc(A.db, `${rutaPlan()}/${id}`), doc); }
+          catch (e) { throw new A.ErrorGuardado(e && e.message || 'error'); }
+          E.plan.push({ id, ...doc });
+        }
+      });
+      b.disabled = false;
+      if (!ok) return;
+      cerrar();
+      A.toast(`${real ? 'Ingreso adicional' : 'Ingreso proyectado'} agregado en ${A.MN[p.m]} Q${p.q}`);
+      renderPlan();
+    });
+  });
+}
+
+// Detalle del ingreso de una quincena
+function dialogoIngresosPer(perK) {
+  const f = E.tabla.filas.find(x => x.per === perK); if (!f) return;
+  const plan = E.plan.filter(i => i.per === perK).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+  const lineasPlan = plan.map(i => `<div class="plan-pago${f.usaPlan ? '' : ' plan-tachado'}">
+      <div class="plan-pago-txt"><div>${fechaCorta(i.fecha)} · ${A.esc(i.desc)}</div><div class="plan-pago-sub">Proyectado${f.usaPlan ? '' : ' · ya no cuenta: hay salario real'}</div></div>
+      <span class="num">${num(i.monto)}</span>
+      <button class="btn btn-icon btn-ghost" data-accion="borrar" data-id="${A.esc(i.id)}" title="Eliminar" style="color:var(--color-neutral-400)"><i class="ph ph-trash"></i></button>
+    </div>`).join('');
+  const real = f.real || f.income > 0
+    ? `<div class="plan-pago"><div class="plan-pago-txt"><div>Salario registrado</div><div class="plan-pago-sub">Real · se edita en el Panel</div></div><span class="num">${num(f.income)}</span></div>
+       ${f.extra ? `<div class="plan-pago"><div class="plan-pago-txt"><div>Ingresos adicionales</div><div class="plan-pago-sub">Real · se editan en el Panel</div></div><span class="num">${num(f.extra)}</span></div>` : ''}` : '';
+  abrir(`<div class="dialog-title">Ingreso · ${nomPer(perK, true)}</div>
+    <div class="plan-lista">${real}${lineasPlan || (real ? '' : '<div class="empty" style="padding:14px">Sin ingresos en esta quincena</div>')}</div>
+    <div class="dialog-actions">
+      ${f.real ? '<button class="btn btn-secondary" data-accion="panel">Abrir en el Panel</button>' : ''}
+      <button class="btn btn-secondary" data-accion="cerrar">Cerrar</button>
+      <button class="btn btn-primary" data-accion="agregar"><i class="ph ph-plus"></i> Ingreso</button>
+    </div>`, el => {
+    el.addEventListener('click', async ev => {
+      const b = ev.target.closest('[data-accion]'); if (!b) return;
+      const a = b.dataset.accion;
+      if (a === 'cerrar') cerrar();
+      else if (a === 'panel') { cerrar(); const p = perDeKey(perK); A.irAQuincena(p.y, p.m, p.q); }
+      else if (a === 'agregar') dialogoIngreso({ fecha: payDate(perDeKey(perK)) });
+      else if (a === 'borrar') {
+        const id = b.dataset.id;
+        const ok = await A.guardar(async () => {
+          try { await A.deleteDoc(A.doc(A.db, `${rutaPlan()}/${id}`)); }
+          catch (e) { throw new A.ErrorGuardado(e && e.message || 'error'); }
+        });
+        if (!ok) return;
+        E.plan = E.plan.filter(i => i.id !== id);
+        A.toast('Ingreso proyectado eliminado');
+        await renderPlan(); dialogoIngresosPer(perK);
+      }
+    });
+  });
+}
+
+// Conceptos = columnas de la tabla
+function dialogoConceptos() {
+  const lista = E.conceptos.slice().sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+  const usados = new Set(E.pagos.map(p => p.conceptoId));
+  const fila = (c, i) => `<div class="plan-concepto" data-id="${A.esc(c.id)}">
+      <div class="plan-concepto-orden">
+        <button class="btn btn-icon btn-ghost" data-accion="subir" ${i === 0 ? 'disabled' : ''} title="Subir"><i class="ph ph-caret-up"></i></button>
+        <button class="btn btn-icon btn-ghost" data-accion="bajar" ${i === lista.length - 1 ? 'disabled' : ''} title="Bajar"><i class="ph ph-caret-down"></i></button>
+      </div>
+      <div class="plan-concepto-txt">
+        <div>${A.esc(c.nombre)}${c.activo === false ? ' <span class="tag tag-neutral">inactivo</span>' : ''}</div>
+        <div class="plan-pago-sub">${c.tipo === 'presupuesto' ? 'Presupuesto' : 'Pago'} · ${A.esc(c.cat || '—')}</div>
+      </div>
+      <button class="btn btn-icon btn-ghost" data-accion="editar" title="Editar"><i class="ph ph-pencil-simple"></i></button>
+      <button class="switch${c.activo !== false ? ' on' : ''}" data-accion="activo" title="${c.activo !== false ? 'Desactivar' : 'Activar'}"><span></span></button>
+      ${usados.has(c.id) ? '' : '<button class="btn btn-icon btn-ghost" data-accion="borrar" title="Eliminar" style="color:var(--color-neutral-400)"><i class="ph ph-trash"></i></button>'}
+    </div>`;
+  abrir(`<div class="dialog-title">Conceptos (columnas)</div>
+    <p class="dialog-body" style="margin:0">Un concepto con pagos no se puede borrar: desactívalo para ocultarlo de las nuevas quincenas.</p>
+    <div class="plan-lista">${lista.map(fila).join('') || '<div class="empty" style="padding:14px">Aún no hay conceptos</div>'}</div>
+    <div class="plan-form plan-form-c" id="pc-form">
+      <div class="field"><label id="pc-titulo">Nuevo concepto</label><input class="input" id="pc-nombre" maxlength="40" placeholder="Pago tarjetas"></div>
+      <div class="field"><label>Categoría por defecto</label><select class="input" id="pc-cat">${opcionesCats(A.categorias()[0])}</select></div>
+      <label class="plan-check plan-full"><input type="checkbox" id="pc-presup"> Es un presupuesto (p. ej. Gastos de vida): se compara con tus gastos del día a día en vez de marcarse como pagado</label>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" data-accion="cerrar">Cerrar</button>
+      <button class="btn btn-primary" data-accion="agregar" id="pc-btn"><i class="ph ph-plus"></i> Agregar</button>
+    </div>`, el => {
+    let editando = null;
+    el.addEventListener('click', async ev => {
+      const b = ev.target.closest('[data-accion]'); if (!b) return;
+      const a = b.dataset.accion, id = b.closest('[data-id]')?.dataset.id;
+      if (a === 'cerrar') { cerrar(); return; }
+      if (a === 'editar') {
+        const c = concepto(id); editando = id;
+        el.querySelector('#pc-titulo').textContent = 'Editar concepto';
+        el.querySelector('#pc-nombre').value = c.nombre;
+        const cs = el.querySelector('#pc-cat'); if (![...cs.options].some(o => o.value === c.cat)) cs.insertAdjacentHTML('afterbegin', `<option>${A.esc(c.cat)}</option>`); cs.value = c.cat;
+        el.querySelector('#pc-presup').checked = c.tipo === 'presupuesto';
+        el.querySelector('#pc-btn').innerHTML = 'Guardar cambios';
+        el.querySelector('#pc-nombre').focus();
+        return;
+      }
+      let ok = true, msg = '';
+      if (a === 'agregar') {
+        const nombre = A.limpiarTexto(val(el, '#pc-nombre')).slice(0, 40), cat = val(el, '#pc-cat'), presup = el.querySelector('#pc-presup').checked;
+        const err = validarConcepto(nombre, presup, editando);
+        if (err) { A.toast(err); return; }
+        ok = await A.guardar(() => modificarConceptos(l => {
+          if (editando) { const c = l.find(x => x.id === editando); if (c) Object.assign(c, { nombre, cat, tipo: presup ? 'presupuesto' : 'pago' }); }
+          else l.push({ id: idDoc(), nombre, orden: l.length, cat, tipo: presup ? 'presupuesto' : 'pago', activo: true });
+        }));
+        msg = editando ? 'Concepto actualizado' : 'Concepto agregado';
+      } else if (a === 'activo') {
+        const c = concepto(id);
+        if (c.activo === false && c.tipo === 'presupuesto' && validarConcepto(c.nombre + ' ', true, id)) { A.toast('Solo puede haber un concepto de presupuesto activo'); return; }
+        ok = await A.guardar(() => modificarConceptos(l => { const x = l.find(y => y.id === id); if (x) x.activo = x.activo === false; }));
+      } else if (a === 'subir' || a === 'bajar') {
+        ok = await A.guardar(() => modificarConceptos(l => {
+          l.sort((x, y) => (x.orden ?? 0) - (y.orden ?? 0));
+          const i = l.findIndex(x => x.id === id), j = a === 'subir' ? i - 1 : i + 1;
+          if (i < 0 || j < 0 || j >= l.length) return;
+          [l[i], l[j]] = [l[j], l[i]];
+          l.forEach((x, k) => { x.orden = k; });
+        }));
+      } else if (a === 'borrar') {
+        if (E.pagos.some(p => p.conceptoId === id)) { A.toast('Tiene pagos programados: desactívalo en lugar de borrarlo'); return; }
+        ok = await A.guardar(() => modificarConceptos(l => { const i = l.findIndex(x => x.id === id); if (i >= 0) l.splice(i, 1); }));
+        msg = 'Concepto eliminado';
+      } else return;
+      if (!ok) return;
+      if (msg) A.toast(msg);
+      await renderPlan();
+      dialogoConceptos();
+    });
+  });
+}
+
+// Primer uso: las columnas de la hoja de referencia del usuario
+async function crearSugeridos() {
+  const cats = A.categorias();
+  const cat = (...prefs) => prefs.find(p => cats.includes(p)) || cats[0];
+  const base = [
+    ['Gastos de vida', 'presupuesto', cat('Alimentación', 'Mercado')],
+    ['Cuotas de créditos', 'pago', cat('Préstamos', 'Deudas')],
+    ['Pago tarjetas', 'pago', cat('Tarjetas', 'Deudas', 'Préstamos')],
+    ['Fondo de emergencia', 'pago', cat('Ahorro', 'Inversión')],
+    ['Abono a capital', 'pago', cat('Préstamos', 'Deudas')],
+  ];
+  const ok = await A.guardar(() => modificarConceptos(l => {
+    for (const [nombre, tipo, c] of base)
+      if (!l.some(x => x.nombre.toLowerCase() === nombre.toLowerCase())) l.push({ id: idDoc(), nombre, orden: l.length, cat: c, tipo, activo: true });
+  }));
+  if (!ok) return;
+  A.toast('Conceptos creados: ajústalos en "Conceptos"');
+  renderPlan();
+}
