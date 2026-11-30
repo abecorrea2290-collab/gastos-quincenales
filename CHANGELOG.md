@@ -1,6 +1,33 @@
 # Historial de cambios
 
-Todos los cambios importantes de la app se documentan aquí.
+Todos los cambios importantes de la app se documentan aquí. El detalle de cada versión también aparece dentro de la app, en Configuración → Acerca de.
+
+---
+
+## [2.9.0] - 2026-11-30 — Pagos repetidos
+- Un pago programado se puede repetir cada quincena o cada mes (de 2 a 60 veces). Respeta los fines de mes: 31 ene → 28 feb → 31 mar.
+- Editar o borrar "solo este" o "este y los siguientes"; los ya pagados nunca se tocan.
+
+## [2.8.0] - 2026-11-30 — ¿Alcanza el plan?
+- Resumen sobre la tabla: en qué quincena falta plata, proyectado al cierre del año, vencidos y próximos 15 días.
+- El proyectado se arrastra de un año al siguiente. Aviso de pagos vencidos en el Panel.
+
+## [2.7.0] - 2026-11-30 — Casilla "Pagado"
+- Marcar un pago crea el gasto real en la quincena correcta, en una sola operación. Desmarcar lo borra.
+- Borrar o editar ese gasto desde el Panel actualiza el pago.
+
+## [2.6.0] - 2026-11-30 — Módulo de Planeación
+- Tabla de flujo de caja por quincena o mes, con conceptos propios, pagos programados, ingresos proyectados, disponible (= saldo del Panel), proyectado y totales.
+
+## [2.5.0] - 2026-11-30 — Guardado seguro
+- Toda escritura de una quincena relee el documento en una transacción: guardar desde un dispositivo ya no borra lo agregado desde otro.
+- Una lectura fallida ya no puede vaciar una quincena. Los errores de guardado se informan.
+- Fechas en hora de Colombia y festivos calculados por año.
+- Los textos se ven tal como se escribieron (antes aparecía "&amp;").
+- La cuota de un préstamo y su movimiento se guardan juntos.
+
+## [2.0.0 – 2.4.1] - 2026
+- Rediseño "Nocturne", vista mensual, sobrante encadenado igual al cierre real y nivelación por quincena. El detalle está en la app.
 
 ---
 

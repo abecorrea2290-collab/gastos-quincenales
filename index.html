@@ -21,7 +21,7 @@
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.4.1</title>
+<title>Gastos GQ v2.9.0</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -490,6 +490,110 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   .items-tbl .td-act .btn-icon{width:32px;height:32px}
   .td-meta-mob{display:block;font-size:10.5px;color:var(--color-neutral-500);margin-top:2px}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   PLANEACIÓN — tabla de flujo de caja
+   La tabla vive en un contenedor con scroll propio: así la cabecera, la
+   fila de totales y la columna "Período" quedan fijas (position:sticky
+   respecto del contenedor) al desplazarse en cualquier dirección.
+   ══════════════════════════════════════════════════════════════════════ */
+.plan-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.plan-acciones{display:flex;gap:8px;flex-wrap:wrap}
+.plan-leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--color-neutral-500)}
+.plan-leyenda span{display:inline-flex;align-items:center;gap:5px}
+.plan-ancla-dot{width:7px;height:7px;border-radius:50%;background:var(--st-activo);display:inline-block;margin-right:6px;flex:none;vertical-align:1px}
+.plan-scroll{overflow:auto;max-height:calc(100vh - 250px);max-height:calc(100dvh - 250px)}
+.plan-tbl{border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%}
+.plan-tbl th,.plan-tbl td{padding:9px 12px;white-space:nowrap;text-align:left;border-bottom:1px solid color-mix(in srgb, var(--color-text) 7%, transparent)}
+.plan-tbl .num{text-align:right;font-variant-numeric:tabular-nums}
+/* Los nombres de concepto parten en dos líneas en vez de cortarse */
+.plan-tbl thead th{position:sticky;top:0;z-index:2;background:var(--color-surface);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-400);font-weight:500;white-space:normal;min-width:92px;max-width:130px;line-height:1.3;vertical-align:bottom;border-bottom-color:var(--color-divider)}
+.plan-tbl thead .plan-per{min-width:0}
+.plan-tbl .plan-per{position:sticky;left:0;z-index:1;background:var(--color-surface);font-weight:500;cursor:pointer;box-shadow:1px 0 0 var(--color-divider)}
+.plan-tbl thead .plan-per,.plan-tbl tfoot .plan-per{z-index:3}
+.plan-tbl tfoot th,.plan-tbl tfoot td{position:sticky;bottom:0;z-index:2;background:#1b1d2c;font-weight:600;border-top:1px solid var(--color-divider);border-bottom:0}
+.plan-tbl .plan-qh{white-space:normal;min-width:240px;max-width:360px;font-size:12px;color:var(--color-neutral-300);line-height:1.45}
+.plan-tbl thead .plan-qh{white-space:nowrap}
+.plan-qh-fila{display:none}
+.plan-celda,.plan-ing[data-accion]{cursor:pointer}
+.plan-celda:hover,.plan-ing[data-accion]:hover,.plan-per:hover{background:color-mix(in srgb, var(--color-accent) 12%, var(--color-surface))}
+.plan-vacia{min-width:70px}
+.plan-vacia:hover::after{content:'+';color:var(--color-neutral-400)}
+.plan-celda i{margin-right:5px;font-size:13px;vertical-align:-1px}
+.plan-pagado{color:var(--st-activo)}
+.plan-vencido{color:var(--st-cerrado);background:color-mix(in srgb, var(--st-cerrado) 10%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--st-cerrado) 45%, transparent)}
+.plan-de{font-size:10.5px;color:var(--color-neutral-500);margin-left:4px;font-weight:400;text-transform:none;letter-spacing:0}
+.plan-exced{color:#c79a6a}
+.plan-tot{color:var(--color-neutral-300)}
+.plan-proy{font-weight:600}
+.plan-neg{color:var(--st-cerrado)}
+.plan-nada{color:var(--color-neutral-600)}
+.plan-ok{color:var(--st-activo)}
+.plan-qh-venc{color:var(--st-cerrado)}
+.plan-sep{color:var(--color-neutral-600)}
+.plan-tbl tr.plan-ancla > *{background:color-mix(in srgb, var(--st-activo) 7%, var(--color-surface))}
+.plan-ing em{color:var(--color-accent-300)}
+.plan-per-venc{color:var(--st-cerrado);margin-left:6px}
+.plan-nota{font-size:11.5px;color:var(--color-neutral-500);margin:0}
+.plan-vacio .btn{white-space:nowrap}
+/* Diálogos */
+#confirm-modal{z-index:70}          /* encima de un diálogo de planeación abierto */
+.plan-dialog{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto}
+.plan-lista{display:flex;flex-direction:column;gap:6px}
+.plan-pago,.plan-concepto{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:var(--color-bg);font-size:13px}
+.plan-pago-txt,.plan-concepto-txt{flex:1;min-width:0}
+.plan-pago-txt > div:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plan-pago-sub{font-size:11.5px;color:var(--color-neutral-500);margin-top:2px}
+.plan-pago-venc{box-shadow:inset 3px 0 0 var(--st-cerrado)}
+.plan-tachado{opacity:.55}
+.plan-tachado .num{text-decoration:line-through}
+.plan-concepto-orden{display:flex;flex-direction:column}
+.plan-concepto-orden .btn-icon{width:26px;height:18px}
+.plan-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.plan-full,.plan-nuevo-c{grid-column:1 / -1}
+.plan-pista{font-size:11.5px;color:var(--color-accent-300);margin-top:5px;line-height:1.4}
+/* ¿Alcanza el plan? (Fase 5) */
+.plan-resumen{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:12px}
+.plan-res{padding:13px 15px;border-radius:10px;background:var(--color-surface);box-shadow:var(--shadow-sm);text-align:left;color:inherit;font:inherit;border:0;min-width:0}
+.plan-res-btn{cursor:pointer}
+.plan-res-btn:disabled{cursor:default}
+.plan-res-btn:not(:disabled):hover{box-shadow:0 0 0 1px var(--color-accent)}
+.plan-res-val{font-family:var(--font-heading);font-size:19px;letter-spacing:-0.01em;margin-top:6px;display:flex;align-items:center;gap:7px}
+.plan-res-sub{font-size:11.5px;color:var(--color-neutral-500);margin-top:3px;line-height:1.35}
+.plan-res-bien .plan-res-val{color:var(--st-activo)}
+.plan-res-mal{box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--st-cerrado) 55%, transparent)}
+.plan-res-mal .plan-res-val{color:var(--st-cerrado)}
+@media(max-width:1080px){ .plan-resumen{grid-template-columns:repeat(2,minmax(0,1fr))} .plan-resumen > :first-child{grid-column:1 / -1} }
+/* Aviso de vencidos en el Panel: el contenedor no ocupa espacio si está vacío */
+#plan-alerta{display:contents}
+.plan-alerta{width:100%;border:0;font:inherit;text-align:left;cursor:pointer;background:color-mix(in srgb, var(--st-cerrado) 14%, var(--color-surface));color:var(--color-neutral-100);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--st-cerrado) 50%, transparent)}
+.plan-alerta .ph-warning{color:var(--st-cerrado)}
+.plan-alerta-ir{margin-left:auto;display:inline-flex;align-items:center;gap:5px;color:var(--color-accent-200);white-space:nowrap}
+/* Series de pagos (Fase 6) */
+.plan-serie{font-size:10px;padding:1px 7px;gap:3px;vertical-align:1px}
+.plan-seg-full{display:flex;width:100%}
+.plan-seg-full .seg-opt{flex:1;justify-content:center;text-align:center}
+/* Casilla "Pagado" y atajos de "Qué hacer" */
+.plan-chk{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-500);cursor:pointer;flex:none}
+.plan-chk input{width:20px;height:20px;accent-color:var(--st-activo);cursor:pointer;margin:0}
+.plan-qh-item{cursor:pointer;border-radius:4px}
+.plan-qh-item:hover{text-decoration:underline;text-underline-offset:3px}
+.plan-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--color-neutral-400);margin-top:8px;cursor:pointer}
+/* Móvil: "Qué hacer" pasa a una subfila bajo cada período (como columna
+   obligaría a un scroll lateral enorme) */
+@media(max-width:720px){
+  .plan-tbl th,.plan-tbl td{padding:8px 10px}
+  .plan-tbl .plan-qh{display:none}
+  .plan-qh-fila{display:table-row}
+  .plan-tbl tbody tr:has(+ .plan-qh-fila) > *{border-bottom:0}   /* la línea va bajo la subfila */
+  .plan-qh-fila td{padding:0!important}
+  .plan-qh-mob{position:sticky;left:0;width:calc(100vw - 34px);padding:0 10px 9px;white-space:normal;font-size:11.5px;line-height:1.4;color:var(--color-neutral-400);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .plan-form{grid-template-columns:minmax(0,1fr)}
+  .plan-acciones{width:100%}
+  .plan-acciones .btn{flex:1 1 auto}
+  .plan-scroll{max-height:calc(100dvh - 300px)}
+}
 </style>
 </head>
 <body>
@@ -527,6 +631,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 
     <nav class="sb-nav" id="sb-nav">
       <button class="sb-item active" data-nav="q"      onclick="sbNav('q')" title="Panel"><i class="ph ph-squares-four"></i><span class="lbl">Panel</span></button>
+      <button class="sb-item"        data-nav="plan"   onclick="sbNav('plan')" title="Planeación"><i class="ph ph-calendar-check"></i><span class="lbl">Planeación</span></button>
       <button class="sb-item"        data-nav="dash"   onclick="sbNav('dash')" title="Resumen anual"><i class="ph ph-chart-bar"></i><span class="lbl">Resumen anual</span></button>
       <button class="sb-item"        data-nav="prest"  onclick="sbNav('prest')" title="Préstamos"><i class="ph ph-credit-card"></i><span class="lbl">Préstamos</span></button>
       <button class="sb-item"        data-nav="est"    onclick="sbNav('est')" title="Estimación"><i class="ph ph-chart-line-up"></i><span class="lbl">Estimación</span></button>
@@ -580,6 +685,15 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
     <div class="panel on" id="panel-q"><div class="pad" id="panel-body"></div></div>
 
     <!-- RESUMEN ANUAL -->
+    <div class="panel" id="panel-plan">
+      <div class="pad">
+        <div>
+          <div class="page-kicker">Planeación quincenal</div>
+          <h1 style="margin:8px 0 0">Flujo de caja <span id="plan-year"></span></h1>
+        </div>
+        <div id="plan-body" style="display:flex;flex-direction:column;gap:14px"></div>
+      </div>
+    </div>
     <div class="panel" id="panel-dash">
       <div class="pad">
         <div>
@@ -761,7 +875,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
       <button data-nav="q"      class="active" onclick="sbNav('q')"><i class="ph ph-squares-four"></i>Panel</button>
       <button data-nav="dash"   onclick="sbNav('dash')"><i class="ph ph-chart-bar"></i>Resumen</button>
       <button data-nav="prest"  onclick="sbNav('prest')"><i class="ph ph-credit-card"></i>Créd.</button>
-      <button data-nav="buscar" onclick="sbNav('buscar')"><i class="ph ph-magnifying-glass"></i>Buscar</button>
+      <button data-nav="plan"   onclick="sbNav('plan')"><i class="ph ph-calendar-check"></i>Plan</button>
       <button data-nav="config" onclick="sbNav('config')"><i class="ph ph-gear"></i>Config</button>
     </nav>
   </div>
@@ -815,7 +929,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 import { initializeApp }           from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
          getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, getDocs, writeBatch, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, getDocs, writeBatch, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const firebaseConfig={
   apiKey:"AIzaSyDiRroXgHpmohjj9386v59AeH-YsxvRiW0",
@@ -830,6 +944,12 @@ const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db   = getFirestore(app);
 
+// Fechas y quincenas: funciones puras, probadas en tests/quincenas.test.mjs
+import { initPlaneacion } from './js/planeacion.js';
+import { aPagado, aPendiente } from './js/planeacion-core.js';
+import { perKey, perDeKey, prevQ as prevQo, nextQ, cmpPer, hoyLocal, partirFecha,
+         payDate as payDateStr, perDePago } from './js/quincenas.js';
+
 // ── Timeout de sesión: cerrar sesión automáticamente tras 8 horas ─────
 let sessionTimer = null;
 function startSessionTimer() {
@@ -843,17 +963,19 @@ function startSessionTimer() {
   document.addEventListener(ev, () => { if(currentUser) startSessionTimer(); }, {passive:true})
 );
 
-// ── Sanitización de inputs: evitar inyección de HTML ──────────────────
-function sanitize(str) {
-  return String(str)
-    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-    .replace(/"/g,'&quot;').replace(/'/g,'&#x27;')
-    .slice(0, 200);
-}
+// ── Texto del usuario ─────────────────────────────────────────────────
+// Se GUARDA tal cual se escribió (recortado) y se escapa solo AL PINTAR con
+// esc(). Antes se escapaba también al guardar y "Pan & café" se veía como
+// "Pan &amp; café" (auditoría H8).
+function limpiarTexto(str){ return String(str==null?'':str).trim().slice(0,200); }
+// Deshace el escape que las versiones anteriores aplicaban al guardar
+const desescapar=s=>typeof s!=='string'?s:s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#x27;/g,"'").replace(/&amp;/g,'&');
 // Escapa para interpolar dentro de HTML generado
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
-// Escapa para interpolar dentro de un atributo onclick='...'
-const escJs=s=>String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
+// Escapa para interpolar dentro de un atributo onclick="fn('...')": primero
+// escape de JS y luego de HTML, porque el navegador decodifica las entidades
+// del atributo ANTES de ejecutar el código (auditoría H9)
+const escJs=s=>esc(String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
 
 // ── Rate limiting local: evitar spam de escrituras ────────────────────
 const writeLog = [];
@@ -908,11 +1030,52 @@ function getNextColor(){
   return `hsl(${h},32%,62%)`;
 }
 
-const FEST=['01-01','01-06','03-24','04-17','04-18','05-01','05-26','06-16','06-23','06-30','07-20','08-07','08-18','10-13','11-03','11-17','12-08','12-25'];
+// Festivos: se calculan por año en js/quincenas.js (festivosCO). La lista fija
+// anterior era la de 2025 y además tenía dos fechas equivocadas.
 const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='#c07b86', ST_ACTIVO='#7fae9c', ST_PROXIMO='var(--color-neutral-600)';
 
 const CHANGELOG=[
+  { ver:'2.9.0', date:'2026-11-30', changes:[
+    'Pagos repetidos: al programar un pago puedes repetirlo cada quincena o cada mes (de 2 a 60 veces), con vista previa de las fechas',
+    'Las fechas respetan los fines de mes: una cuota del 31 cae el 28 de febrero y vuelve al 31 en marzo',
+    'Cada repetición es un pago normal (se paga, edita o borra por separado) y muestra su número, p. ej. 3/12',
+    'Editar o borrar "solo este" o "este y los siguientes"; si cambias la fecha, las siguientes se recalculan. Los pagos ya pagados nunca se tocan',
+  ]},
+  { ver:'2.8.0', date:'2026-11-30', changes:[
+    '¿Alcanza el plan? Arriba de la tabla de Planeación: si el plan alcanza todo el año o en qué quincena empieza a faltar plata y cuánto',
+    'Proyectado al cierre del año, pagos vencidos sin registrar y lo que hay que pagar en los próximos 15 días, con acceso directo a "Pagar"',
+    'El saldo proyectado sigue de un año al siguiente: un déficit de diciembre se ve en enero',
+    'Aviso en el Panel cuando hay pagos programados vencidos, con enlace a Planeación',
+  ]},
+  { ver:'2.7.0', date:'2026-11-30', changes:[
+    'Casilla "Pagado" en cada pago programado: confirmas el monto y la fecha reales y el gasto se crea solo en la quincena que corresponde, con su categoría',
+    'El gasto y el pago se guardan juntos o no se guarda ninguno: nunca queda un pago marcado sin gasto ni un gasto suelto',
+    'Desmarcar (o "Deshacer") borra el gasto vinculado y el pago vuelve a pendiente',
+    'Los gastos creados así se ven en la lista del Panel con un ícono de calendario, aparecen en la búsqueda y suman igual que cualquier gasto',
+    'Si borras o editas ese gasto desde el Panel, el pago lo sigue: vuelve a pendiente o actualiza su monto real',
+    'Toca un pendiente de "Qué hacer" para registrarlo como pagado directamente',
+  ]},
+  { ver:'2.6.0', date:'2026-11-30', changes:[
+    'Nuevo módulo Planeación: tabla de flujo de caja con una fila por quincena (o por mes) y una columna por concepto de pago',
+    'Programa pagos con fecha, concepto, categoría, monto y nota. Cada pago cae en la quincena cuyo salario ya se recibió, igual que en el Panel (el 20 de diciembre se paga con el salario del 15)',
+    'Columna "Qué hacer este período" con los pagos pendientes; los vencidos se marcan en rojo',
+    'Disponible = el mismo saldo del Panel. Proyectado = lo que quedaría al pagar todo lo pendiente y gastar el presupuesto, arrastrando los déficits',
+    'Ingresos proyectados para las quincenas futuras, que dejan de contar cuando registras el salario real',
+    'Conceptos propios (columnas), con orden, categoría por defecto y un concepto de presupuesto (p. ej. Gastos de vida) que se compara con tus gastos del día a día',
+    'En el celular: columna Período fija, scroll lateral y "Qué hacer" bajo cada fila. "Plan" reemplaza a "Buscar" en la barra inferior (Buscar sigue arriba)',
+  ]},
+  { ver:'2.5.0', date:'2026-11-30', changes:[
+    'Guardar ya no puede borrar datos: cada cambio vuelve a leer la quincena en el momento de guardar, así que lo que agregaste desde otro dispositivo no se pierde',
+    'Si no se puede leer o guardar (sin conexión), la app lo dice y no muestra cambios que no quedaron guardados. Antes una lectura fallida podía dejar la quincena vacía',
+    'Al volver a la app después de un rato, se vuelven a leer los datos',
+    'La fecha de hoy usa la hora de Colombia: después de las 7 p. m. ya no se registra el día siguiente',
+    'Festivos calculados para cada año: las fechas de pago de 2026 en adelante salen bien (p. ej. el 15 de junio de 2026 es festivo y el pago pasa al viernes 12)',
+    'Al ver otra quincena, el formulario de gasto propone una fecha dentro de ella',
+    'Los textos con &, comillas o < se ven tal como se escribieron (antes aparecía "&amp;")',
+    'La cuota de un préstamo y su movimiento se guardan juntos: ya no puede quedar uno sin el otro',
+    'El diálogo de abono acepta sumas, igual que los demás montos',
+  ]},
   { ver:'2.4.1', date:'2026-11-27', changes:[
     'La nivelación ahora pertenece a la quincena en que se registra y pasa con el sobrante. Antes se sumaba al saldo mostrado de todas las quincenas pero no a lo traspasado, por eso el saldo de cierre y el sobrante siguiente diferían exactamente en la nivelación',
     'Las nivelaciones existentes se asignan a la quincena de su fecha y los sobrantes se recalculan una vez al abrir la app',
@@ -1070,7 +1233,7 @@ async function getAjuste(){
     if(snap.exists()){
       const data=snap.data();
       if(Array.isArray(data.lista)) AJUSTE_LISTA=data.lista;
-      else if(data.monto&&data.monto!==0) AJUSTE_LISTA=[{id:Date.now(),monto:data.monto,nota:data.nota||'Nivelación anterior',fecha:new Date().toISOString().split('T')[0]}];
+      else if(data.monto&&data.monto!==0) AJUSTE_LISTA=[{id:Date.now(),monto:data.monto,nota:data.nota||'Nivelación anterior',fecha:hoyLocal()}];
       else AJUSTE_LISTA=[];
     } else AJUSTE_LISTA=[];
   }catch(e){AJUSTE_LISTA=[];}
@@ -1082,8 +1245,6 @@ async function _persistAjuste(){
 // su saldo de cierre, así que viaja con el sobrante como cualquier movimiento.
 // Antes se sumaba al saldo mostrado de TODAS las quincenas pero no al sobrante:
 // el saldo visible y lo traspasado diferían exactamente en la nivelación.
-const perKey=p=>`${p.y}_${p.m}_${p.q}`;
-function perDeKey(k){const[y,m,q]=String(k).split('_').map(Number);return{y,m,q};}
 function ajusteDe(y,m,q){const k=perKey({y,m,q});return AJUSTE_LISTA.reduce((s,e)=>e.per===k?s+e.monto:s,0);}
 // Nivelaciones guardadas antes de v2.4.1 no tienen quincena: se les asigna la
 // de su fecha, o la anterior con ingreso si en esa fecha aún no se había
@@ -1121,31 +1282,129 @@ async function saveCats(){
 const cacheKey=(y,m,q)=>`${y}_${m}_${q}`;
 const emptyP=()=>({income:0,extraIncome:[],items:[],transferIn:0,transferLabel:'',closed:false});
 
+// Datos normalizados de una quincena (documentos viejos pueden no traer
+// todos los campos)
+function normalizarP(data){
+  const d={...emptyP(),...data};
+  d.items=d.items||[]; d.extraIncome=d.extraIncome||[];
+  delete d.updatedAt;
+  return d;
+}
+// Marca un objeto vacío que se devolvió porque la LECTURA FALLÓ (no porque la
+// quincena no exista). Es no enumerable: no viaja a Firestore.
+const marcarFalla=o=>Object.defineProperty(o,'_falla',{value:true,enumerable:false});
+
 async function getPeriodo(y,m,q){
   const k=cacheKey(y,m,q);
   if(cache[k])return cache[k];
   setSyncStatus('syncing','Cargando…');
   try{
     const snap=await getDoc(doc(db,periodoRef(y,m,q)));
-    const data=snap.exists()?snap.data():emptyP();
-    if(!data.extraIncome)data.extraIncome=[];
+    const data=snap.exists()?normalizarP(snap.data()):emptyP();
     cache[k]=data;
     setSyncStatus('ok','Sincronizado · Firestore');
     return data;
-  }catch(e){setSyncStatus('err','Sin conexión');return emptyP();}
+  }catch(e){
+    setSyncStatus('err','Sin conexión');
+    // Antes se devolvía una quincena vacía sin más, y si el usuario guardaba
+    // algo en ese momento la vacía reemplazaba a la real (auditoría H2).
+    return marcarFalla(emptyP());
+  }
 }
-async function escribirPeriodo(y,m,q,data){
-  cache[cacheKey(y,m,q)]=data;
+
+class ErrorGuardado extends Error{}
+// ÚNICA vía para modificar una quincena (auditoría H1/H3):
+//  · lee el documento FRESCO dentro de una transacción, así no se pisa lo que
+//    otro dispositivo guardó después de que esta sesión lo leyera;
+//  · fn(d, tx) muta d; si devuelve false no se escribe nada. Firestore puede
+//    reintentarla, así que no debe tener efectos fuera del documento (salvo
+//    lecturas/escrituras con el mismo tx, siempre leyendo antes de escribir);
+//  · el caché solo se actualiza si la escritura se confirmó;
+//  · si falla, lanza ErrorGuardado y no queda ningún cambio a medias.
+async function modificarPeriodo(y,m,q,fn,{limite=true,propagar=true}={}){
+  if(limite&&!checkRateLimit()) throw new ErrorGuardado('limite');
   setSyncStatus('syncing','Guardando…');
-  try{await setDoc(doc(db,periodoRef(y,m,q)),{...data,updatedAt:serverTimestamp()});setSyncStatus('ok','Sincronizado · Firestore');}
-  catch(e){setSyncStatus('err','Error al guardar');}
-}
-async function savePeriodo(y,m,q,data){
-  if(!checkRateLimit()) return;
-  await escribirPeriodo(y,m,q,data);
+  const ref=doc(db,periodoRef(y,m,q));
+  let res;
+  try{
+    res=await runTransaction(db,async tx=>{
+      const snap=await tx.get(ref);
+      const d=snap.exists()?normalizarP(snap.data()):emptyP();
+      const r=await fn(d,tx);
+      if(r===false) return {d,escrito:false};
+      tx.set(ref,{...d,updatedAt:serverTimestamp()});
+      return {d,escrito:true};
+    });
+  }catch(e){
+    setSyncStatus('err','Error al guardar');
+    throw new ErrorGuardado(e&&e.message||'error');
+  }
+  cache[cacheKey(y,m,q)]=res.d;
+  setSyncStatus('ok','Sincronizado · Firestore');
   // Cualquier cambio en una quincena altera su saldo de cierre: el sobrante
   // que recibió la siguiente tiene que seguirlo, no quedarse congelado.
-  await propagarSobrante(y,m,q);
+  if(res.escrito&&propagar) await propagarSobrante(y,m,q);
+  return res.d;
+}
+// Envoltorio para las acciones del usuario: si no se pudo guardar, avisa y
+// devuelve false (la pantalla no muestra nada que no esté en Firestore).
+async function guardar(fnAsync){
+  try{ await fnAsync(); return true; }
+  catch(e){
+    if(!(e instanceof ErrorGuardado)) console.error(e);
+    if(!(e instanceof ErrorGuardado&&e.message==='limite')) toast('No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.');
+    return false;
+  }
+}
+
+// ── Gastos: la misma función para el formulario, favoritos, préstamos y la
+//    planeación. Ningún módulo arma ni borra un gasto por su cuenta.
+let _ultimoId=0;
+// Ids numéricos (los usan los onclick existentes), únicos aunque se creen
+// varios en el mismo milisegundo
+function nuevoId(){ const t=Date.now()*1000; _ultimoId=Math.max(t,_ultimoId+1); return _ultimoId; }
+function armarGasto({fecha,desc,monto,cat,nota,ref,pagoProgramadoId}){
+  const it={id:nuevoId(),ref:limpiarTexto(ref||''),desc:limpiarTexto(desc),amount:monto,cat,date:fecha};
+  const n=limpiarTexto(nota||''); if(n) it.note=n;
+  if(pagoProgramadoId) it.pagoProgramadoId=pagoProgramadoId;
+  return it;
+}
+// antes(tx,d): lecturas/escrituras adicionales en la MISMA transacción
+// (p. ej. el préstamo cuya cuota se paga). Devuelve el gasto creado.
+async function crearGasto(per,datos,antes){
+  const it=armarGasto(datos);
+  await modificarPeriodo(per.y,per.m,per.q,async(d,tx)=>{
+    if(antes&&(await antes(tx,d))===false) return false;
+    d.items.push(it);
+  });
+  return it;
+}
+// Gastos creados con la casilla "Pagado" de Planeación llevan
+// pagoProgramadoId. Lee el pago en la transacción tx y aplica cambio(datos);
+// si devuelve un objeto, lo escribe. Siempre se llama ANTES de que
+// modificarPeriodo escriba la quincena (Firestore exige leer antes de escribir).
+const pagoRef=id=>doc(db,`${userRef()}/pagosProgramados/${id}`);
+async function txPagoVinculado(tx,item,cambio){
+  if(!item||!item.pagoProgramadoId) return;
+  const r=pagoRef(item.pagoProgramadoId), s=await tx.get(r);
+  if(!s.exists()) return;
+  const nuevo=cambio(s.data());
+  if(nuevo) tx.set(r,nuevo);
+}
+
+// Devuelve el gasto eliminado (o null si ya no estaba). Si venía de un pago
+// programado, el pago vuelve a "pendiente" en la MISMA transacción: nunca
+// queda un pago marcado como pagado sin su gasto.
+async function eliminarGasto(per,id){
+  let quitado=null;
+  await modificarPeriodo(per.y,per.m,per.q,async(d,tx)=>{
+    quitado=d.items.find(i=>i.id===id)||null;
+    if(!quitado) return false;
+    await txPagoVinculado(tx,quitado,p=>p.estado==='pagado'&&p.gastoId===id?aPendiente(p):null);
+    d.items=d.items.filter(i=>i.id!==id);
+  });
+  if(quitado&&quitado.pagoProgramadoId) window._planInvalidar?.();
+  return quitado;
 }
 
 // El sobrante (transferIn) de una quincena es SIEMPRE el saldo de cierre de
@@ -1154,21 +1413,29 @@ async function savePeriodo(y,m,q,data){
 // dejaba el sobrante desfasado — y el error se arrastraba a las siguientes.
 function etiquetaSobrante(p,y){return `Sobrante ${MN[p.m]} Q${p.q}${p.y!==y?' '+p.y:''}`;}
 async function sincronizarSobrante(y,m,q){
-  const d=await getPeriodo(y,m,q);
-  if(!d.income||d.income<=0) return false;      // sin ingreso no recibe sobrante
+  const actual=await getPeriodo(y,m,q);
+  if(actual._falla||!actual.income||actual.income<=0) return false;   // sin ingreso no recibe sobrante
   const pb=await prevBalance(y,m,q);
+  if(pb===null) return false;                                          // no se pudo leer la anterior
   const label=pb>0?etiquetaSobrante(prevQ(y,m,q),y):'';
-  if((d.transferIn||0)===pb&&(d.transferLabel||'')===label) return false;
-  d.transferIn=pb; d.transferLabel=label;
-  await escribirPeriodo(y,m,q,d);
+  if((actual.transferIn||0)===pb&&(actual.transferLabel||'')===label) return false;
+  await modificarPeriodo(y,m,q,d=>{
+    if(!d.income||d.income<=0) return false;
+    if((d.transferIn||0)===pb&&(d.transferLabel||'')===label) return false;
+    d.transferIn=pb; d.transferLabel=label;
+  },{limite:false,propagar:false});
   return true;
 }
+// Se ejecuta después de un guardado ya confirmado: si falla, el guardado
+// principal sigue siendo válido y la próxima apertura lo vuelve a intentar.
 async function propagarSobrante(y,m,q){
   let p={y,m,q};
-  for(let i=0;i<48;i++){                         // tope de seguridad: 2 años
-    p=nextQof(p);
-    if(!(await sincronizarSobrante(p.y,p.m,p.q))) return;
-  }
+  try{
+    for(let i=0;i<48;i++){                       // tope de seguridad: 2 años
+      p=nextQof(p);
+      if(!(await sincronizarSobrante(p.y,p.m,p.q))) return;
+    }
+  }catch(e){ setSyncStatus('err','Sobrantes pendientes de actualizar'); }
 }
 // Recorre todo el historial en orden y deja cada sobrante igual al cierre
 // real de la quincena anterior. Devuelve cuántas quincenas corrigió.
@@ -1231,13 +1498,8 @@ window.onMoneyInput=function(el){
 const money=n=>`<span class="num">${fmtPlain(n)}</span>`;
 
 // ── FECHAS ────────────────────────────────────────────────────────────
-const isWE=d=>d.getDay()===0||d.getDay()===6;
-const isFst=d=>FEST.includes(`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
-function prevBD(d){let t=new Date(d);t.setDate(t.getDate()-1);while(isWE(t)||isFst(t))t.setDate(t.getDate()-1);return t;}
-function payDate(y,m,q){
-  let raw=q===1?new Date(y,m,15):(()=>{const l=new Date(y,m+1,0).getDate();return new Date(y,m,l===31?30:l);})();
-  if(isWE(raw)||isFst(raw))raw=prevBD(raw);return raw;
-}
+// Día de pago como Date local (la regla vive en js/quincenas.js)
+function payDate(y,m,q){const f=partirFecha(payDateStr({y,m,q}));return new Date(f.y,f.m,f.d);}
 const fmtD=d=>d.toLocaleDateString('es-CO',{day:'numeric',month:'short'});
 
 // ── SYNC ──────────────────────────────────────────────────────────────
@@ -1292,10 +1554,74 @@ onAuthStateChanged(auth,async user=>{
   }
 });
 
+// v2.5.0: hasta ahora el texto se escapaba al guardar ("Pan &amp; café").
+// Se des-escapa UNA sola vez. La marca vive en Firestore y no en este
+// dispositivo: repetirlo en otro convertiría un "&lt;" escrito a propósito
+// en "<". Si algo falla se reintenta en la próxima apertura.
+async function migrarTextoV1(){
+  const marca=doc(db,`${userRef()}/config/migraciones`);
+  try{
+    const m0=await getDoc(marca);
+    if(m0.exists()&&m0.data().texto_v1) return;
+    // Des-escapa los campos de texto de un objeto; true si cambió algo
+    const des=(o,campos)=>{let c=false;for(const k of campos){const v=o[k];if(typeof v==='string'){const n=desescapar(v);if(n!==v){o[k]=n;c=true;}}}return c;};
+    const enQuincena=d=>{
+      let c=false;
+      for(const it of d.items||[]) c=des(it,['desc','ref','note','cat'])||c;
+      for(const e of d.extraIncome||[]) c=des(e,['desc'])||c;
+      return c;
+    };
+    const ps=await getDocs(collection(db,`${userRef()}/periodos`));
+    for(const p of ps.docs){
+      if(!enQuincena(p.data())) continue;
+      const[y,m,q]=p.id.split('_').map(Number);
+      await modificarPeriodo(y,m,q,d=>enQuincena(d)?undefined:false,{limite:false,propagar:false});
+    }
+    // Listas de configuración: [documento, campo con la lista, campos de texto]
+    const listas=[[catsRef(),'lista',['nombre']],[favRef(),'lista',['desc','cat']],
+                  [ajusteRef(),'lista',['nota']],[prestRef(),'lista',['persona','desc']]];
+    for(const[ruta,campo,campos] of listas){
+      await runTransaction(db,async tx=>{
+        const r=doc(db,ruta), s=await tx.get(r);
+        if(!s.exists()) return;
+        const data=s.data(), arr=data[campo];
+        if(!Array.isArray(arr)) return;
+        let c=false;
+        for(const o of arr) if(o&&typeof o==='object') c=des(o,campos)||c;
+        if(c) tx.set(r,{...data,[campo]:arr,updatedAt:serverTimestamp()});
+      });
+    }
+    // Los límites por categoría usan el nombre de la categoría como clave
+    await runTransaction(db,async tx=>{
+      const r=doc(db,presRef()), s=await tx.get(r);
+      if(!s.exists()) return;
+      const lim=s.data().limites||{}, nuevo={};
+      let c=false;
+      for(const[k,v] of Object.entries(lim)){const n=desescapar(k);if(n!==k)c=true;nuevo[n]=v;}
+      if(c) tx.set(r,{limites:nuevo,updatedAt:serverTimestamp()});
+    });
+    await setDoc(marca,{texto_v1:true,updatedAt:serverTimestamp()},{merge:true});
+    for(const k of Object.keys(cache)) delete cache[k];
+  }catch(e){ console.warn('migración de texto pendiente',e); }
+}
+
+// Otro dispositivo pudo guardar mientras esta app estaba en segundo plano:
+// al volver (tras más de un minuto) se descarta lo leído y se vuelve a leer.
+let _ocultoDesde=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ _ocultoDesde=Date.now(); return; }
+  if(!currentUser||!_ocultoDesde||Date.now()-_ocultoDesde<60000){ _ocultoDesde=0; return; }
+  _ocultoDesde=0;
+  for(const k of Object.keys(cache)) if(/^\d+_\d+_\d$/.test(k)||k==='_prest') delete cache[k];
+  window._planInvalidar?.();
+  refreshActivePeriod().then(()=>{ if(screen==='q') renderPanel(); });
+});
+
 async function initApp(){
   setSyncStatus('syncing','Cargando…');
   applyAccent(lsGet('gq_accent','#9184d9'));
   restoreSidebar();
+  await migrarTextoV1();           // una sola vez por cuenta; antes de leer la configuración
   // Las 4 lecturas de configuración son independientes: en paralelo son
   // 1 ida y vuelta en vez de 4 (importa mucho en móvil).
   await Promise.all([getCats(),getAjuste(),getFav(),getPresupuestos()]);
@@ -1329,8 +1655,10 @@ async function limpiarSobrantesHuerfanos(y){
     const periodos=await loadYear(y);
     for(const{mi,q,d} of periodos){
       if((!d.income||d.income===0) && d.transferIn>0){
-        d.transferIn=0; d.transferLabel='';
-        await savePeriodo(y,mi,q,d);
+        await modificarPeriodo(y,mi,q,x=>{
+          if(x.income>0||!(x.transferIn>0))return false;
+          x.transferIn=0; x.transferLabel='';
+        },{limite:false,propagar:false});
         limpiados++;
       }
     }
@@ -1346,9 +1674,9 @@ function getActivePeriod(){
   if(result.y<MIN_YEAR) result={y:MIN_YEAR,m:0,q:1};
   return result;
 }
-function prevQ(y,m,q){if(q===2)return{y,m,q:1};if(m===0)return{y:y-1,m:11,q:2};return{y,m:m-1,q:2};}
+const prevQ=(y,m,q)=>prevQo({y,m,q});
 
-const nextQof=p=>p.q===1?{y:p.y,m:p.m,q:2}:p.m===11?{y:p.y+1,m:0,q:1}:{y:p.y,m:p.m+1,q:1};
+const nextQof=nextQ;
 
 // Quincena en la que abre la app.
 // La regla la marca el pago: una quincena nueva solo se vuelve la activa
@@ -1379,6 +1707,7 @@ async function refreshActivePeriod(){
 async function prevBalance(y,m,q){
   const p=prevQ(y,m,q);
   const d=await getPeriodo(p.y,p.m,p.q);
+  if(d._falla) return null;
   if(!d.income || d.income===0) return 0;
   const tIn=d.income+d.transferIn+(d.extraIncome||[]).reduce((a,i)=>a+i.amount,0);
   return Math.max(0,tIn-(d.items||[]).reduce((a,i)=>a+i.amount,0)+ajusteDe(p.y,p.m,p.q));
@@ -1409,7 +1738,7 @@ window.pickAccent=function(color){
 // ══════════════════════════════════════════════════════════════════════
 //  NAVEGACIÓN
 // ══════════════════════════════════════════════════════════════════════
-const PANELS={q:'panel-q',dash:'panel-dash',prest:'panel-prest',est:'panel-est',buscar:'panel-buscar',cats:'panel-cats',config:'panel-config'};
+const PANELS={q:'panel-q',plan:'panel-plan',dash:'panel-dash',prest:'panel-prest',est:'panel-est',buscar:'panel-buscar',cats:'panel-cats',config:'panel-config'};
 
 window.sbNav=function(tab){
   if(!PANELS[tab])return;
@@ -1424,10 +1753,11 @@ window.sbNav=function(tab){
   // El segmentado de vista y el stepper de año solo aplican al Panel y al Resumen
   const seg=document.getElementById('view-seg'), yn=document.getElementById('year-nav');
   if(seg)seg.style.display=tab==='q'?'inline-flex':'none';
-  if(yn)yn.style.display=(tab==='q'||tab==='dash'||tab==='est')?'flex':'none';
+  if(yn)yn.style.display=(tab==='q'||tab==='dash'||tab==='est'||tab==='plan')?'flex':'none';
   window.scrollTo({top:0});
 
   if(tab==='q')      renderPanel();
+  else if(tab==='plan')   window.renderPlan();
   else if(tab==='dash')   renderDash();
   else if(tab==='prest')  renderPrestPanel();
   else if(tab==='est')    calcEstimacion();
@@ -1451,6 +1781,7 @@ window.changeYear=function(delta){
   marcarAnimacion();
   const yd=document.getElementById('yd'); if(yd)yd.textContent=CY;
   if(screen==='dash')renderDash();
+  else if(screen==='plan')window.renderPlan();
   else if(screen==='est')calcEstimacion();
   else renderPanel();
 };
@@ -1719,6 +2050,21 @@ function centrarMesSel(){
   row.style.scrollBehavior='';
 }
 
+// Fecha que propone el formulario de gasto: hoy si se está viendo la quincena
+// en curso; si no, una fecha DENTRO de la quincena vista (su día de pago),
+// para no registrar en Ago Q1 un gasto fechado en noviembre.
+function fechaPropuesta(){
+  const hoy=hoyLocal();
+  if(!CP) return hoy;
+  const vista={y:CY,m:CP.m,q:CP.q};
+  if(viewMode==='m'){
+    const h=partirFecha(hoy);
+    return (h.y===CY&&h.m===CP.m)?hoy:`${CY}-${String(CP.m+1).padStart(2,'0')}-01`;
+  }
+  if((ACTIVE&&cmpPer(vista,ACTIVE)===0)||cmpPer(vista,perDePago(hoy))===0) return hoy;
+  return payDateStr(vista);
+}
+
 function buildExpenseForm(){
   const opts=CATS.map(c=>`<option${c===lastCat?' selected':''}>${esc(c)}</option>`).join('');
   const favs=FAV_LISTA.map(f=>`
@@ -1733,7 +2079,7 @@ function buildExpenseForm(){
       <div class="field"><label>Descripción</label><input class="input" id="idesc" placeholder="Arriendo, mercado…" autocomplete="off"></div>
       <div class="field"><label>Valor (COP)</label><input class="input num" id="iamt" type="text" inputmode="text" placeholder="0  ·  o 15000+8500" oninput="onMoneyInput(this)"><span class="sum-preview"></span></div>
       <div class="field"><label>Categoría</label><select class="input" id="icat">${opts}</select></div>
-      <div class="field"><label>Fecha</label><input class="input num" id="idate" type="date" value="${new Date().toISOString().split('T')[0]}"></div>
+      <div class="field"><label>Fecha</label><input class="input num" id="idate" type="date" value="${fechaPropuesta()}"></div>
     </div>
     <div style="display:flex;gap:10px;align-items:flex-end;margin-top:10px;flex-wrap:wrap">
       <div class="field" style="flex:1;min-width:180px"><label>Nota (opcional)</label><input class="input" id="inote" placeholder="Etiqueta o detalle del gasto" maxlength="80"></div>
@@ -1825,6 +2171,7 @@ function buildPanel(ctx){
     </section>
 
     ${alert}
+    <div id="plan-alerta"></div>
 
     <section class="grid4">
       ${statCard('ph ph-wallet','Ingreso base',fmtPlain(data.income),'','',trendIn)}
@@ -1920,6 +2267,7 @@ async function renderMain(){
   aplicarAnimacion(body);
   if(animando) contarCifra(body.querySelector(".hero-num"), bal);
   renderYearBars();
+  window._planAlerta?.();             // aviso de pagos programados vencidos
 }
 
 async function renderMonthly(){
@@ -1970,6 +2318,7 @@ async function renderMonthly(){
   aplicarAnimacion(body);
   if(animando) contarCifra(body.querySelector(".hero-num"), bal);
   renderYearBars();
+  window._planAlerta?.();             // aviso de pagos programados vencidos
 }
 
 function updateSidebarBalance(bal,out,pct){
@@ -1980,6 +2329,16 @@ function updateSidebarBalance(bal,out,pct){
   const p=document.getElementById('sb-bal-pct'); if(p)p.textContent=pct+'% usado';
   const o=document.getElementById('sb-bal-out'); if(o)o.textContent=fmtPlain(out);
   const yd=document.getElementById('yd'); if(yd)yd.textContent=CY;
+}
+// Recalcula la tarjeta lateral de la quincena que se ve en el Panel, para
+// cuando otro módulo (Planeación) cambia sus datos sin repintar el Panel
+async function refrescarSaldoLateral(){
+  if(!CP||viewMode!=='q')return;
+  const d=await getPeriodo(CY,CP.m,CP.q);
+  if(d._falla)return;
+  const totalIn=d.income+d.transferIn+(d.extraIncome||[]).reduce((a,i)=>a+i.amount,0);
+  const out=(d.items||[]).reduce((a,i)=>a+i.amount,0);
+  updateSidebarBalance(totalIn-out+ajusteDe(CY,CP.m,CP.q),out,totalIn>0?Math.round(out/totalIn*100):0);
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -2032,7 +2391,7 @@ function renderItems(items){
       <td class="num td-ref" style="padding-left:18px;color:var(--color-neutral-500);font-size:11.5px">${esc(i.ref||'—')}</td>
       <td class="num td-date" style="color:var(--color-neutral-500);font-size:12px">${esc(i.date||'-')}</td>
       <td class="td-desc">
-        <span>${esc(i.desc)}</span>
+        ${i.pagoProgramadoId?'<i class="ph ph-calendar-check" title="Pago programado en Planeación" style="color:var(--st-activo);margin-right:5px;vertical-align:-1px"></i>':''}<span>${esc(i.desc)}</span>
         ${i._q?`<span class="tag tag-neutral" style="margin-left:6px">Q${i._q}</span>`:''}
         ${i.note?`<div style="font-size:11px;color:var(--color-neutral-500);font-style:italic">${esc(i.note)}</div>`:''}
         <div class="td-meta-mob">${esc(i.date||'-')}${i.ref?' · '+esc(i.ref):''}</div>
@@ -2070,37 +2429,41 @@ window.closeEditModal=function(ev){
 window.saveEditModal=async function(){
   if(!_editCtx)return;
   const{id,y,m,q}=_editCtx;
-  const d=await getPeriodo(y,m,q);
-  const item=(d.items||[]).find(i=>i.id===id);
-  if(!item)return;
-  const desc=sanitize(document.getElementById('ed-desc').value.trim());
+  const desc=limpiarTexto(document.getElementById('ed-desc').value);
   const amount=parseMoneyInput('ed-amt');
   if(!desc||!amount){toast('Completa descripción y valor');return;}
   if(amount>100000000){toast('Valor máximo: $ 100.000.000');return;}
-  item.desc=desc; item.amount=amount;
-  item.cat=document.getElementById('ed-cat').value;
-  item.ref=sanitize(document.getElementById('ed-ref').value.trim());
-  item.date=document.getElementById('ed-date').value;
-  const note=sanitize(document.getElementById('ed-note').value.trim());
-  if(note)item.note=note; else delete item.note;
-  await savePeriodo(y,m,q,d);
-  lastCat=item.cat; lsSet('gq_lastCat',item.cat);
+  const cat=document.getElementById('ed-cat').value;
+  const ref=limpiarTexto(document.getElementById('ed-ref').value);
+  const date=document.getElementById('ed-date').value;
+  const note=limpiarTexto(document.getElementById('ed-note').value);
+  let existia=true, vinculado=false;
+  const ok=await guardar(()=>modificarPeriodo(y,m,q,async(d,tx)=>{
+    const item=d.items.find(i=>i.id===id);
+    if(!item){existia=false;return false;}
+    // Si viene de un pago programado, su monto y fecha reales lo siguen
+    vinculado=!!item.pagoProgramadoId;
+    await txPagoVinculado(tx,item,p=>p.estado==='pagado'&&p.gastoId===id?{...p,montoReal:amount,fechaReal:date,actualizado:Date.now()}:null);
+    item.desc=desc; item.amount=amount; item.cat=cat; item.ref=ref; item.date=date;
+    if(note)item.note=note; else delete item.note;
+  }));
+  if(!ok)return;
+  if(vinculado) window._planInvalidar?.();
+  lastCat=cat; lsSet('gq_lastCat',cat);
   closeEditModal();
   renderPanel();
-  toast('Movimiento actualizado');
+  toast(existia?'Movimiento actualizado':'Ese movimiento ya no existe (se borró en otro dispositivo)');
 };
 
 // ══════════════════════════════════════════════════════════════════════
-//  CRUD
+//  CRUD — todo pasa por modificarPeriodo / crearGasto / eliminarGasto
 // ══════════════════════════════════════════════════════════════════════
 window._cerrarQuincena=function(){
   askConfirm(`Cerrar ${MN[CP.m]} Q${CP.q}`,
     'El saldo restante se transferirá al registrar el ingreso de la siguiente quincena.',
     'Cerrar quincena', async()=>{
       const{m,q}=CP;const y=CY;
-      const d=await getPeriodo(y,m,q);
-      d.closed=true;
-      await savePeriodo(y,m,q,d);
+      if(!await guardar(()=>modificarPeriodo(y,m,q,d=>{d.closed=true;})))return;
       const next=q===1?{m,q:2}:{m:m===11?0:m+1,q:1};
       const nextY=q===2&&m===11?y+1:y;
       CP={m:next.m,q:next.q}; CY=nextY;
@@ -2113,19 +2476,21 @@ window._cerrarQuincena=function(){
 window._setIncome=async()=>{
   const{m}=CP;const y=CY;
   const q=viewMode==='m'?mQSel:CP.q;
-  const d=await getPeriodo(y,m,q);
   const nuevoIngreso=parseMoneyInput('ii');
-  const esPrimerIngreso=d.income===0&&nuevoIngreso>0;
-  d.income=nuevoIngreso;
-  if(esPrimerIngreso){
-    const p=prevQ(y,m,q);
-    const dPrev=await getPeriodo(p.y,p.m,p.q);
-    if(!dPrev.closed&&dPrev.income>0){dPrev.closed=true;await savePeriodo(p.y,p.m,p.q,dPrev);}
-    const pb=await prevBalance(y,m,q);
-    if(pb>0){d.transferIn=pb;d.transferLabel=etiquetaSobrante(p,y);}
-  }
-  await savePeriodo(y,m,q,d);
-  await sincronizarSobrante(y,m,q);   // por si la anterior ya estaba cerrada
+  let esPrimerIngreso=false;
+  const ok=await guardar(async()=>{
+    await modificarPeriodo(y,m,q,d=>{ esPrimerIngreso=d.income===0&&nuevoIngreso>0; d.income=nuevoIngreso; });
+    if(esPrimerIngreso){
+      // Registrar el salario cierra la quincena anterior (regla de v2.1.0)
+      const p=prevQ(y,m,q);
+      const dPrev=await getPeriodo(p.y,p.m,p.q);
+      if(!dPrev._falla&&!dPrev.closed&&dPrev.income>0)
+        await modificarPeriodo(p.y,p.m,p.q,d=>{ if(d.closed||!(d.income>0))return false; d.closed=true; },{limite:false,propagar:false});
+    }
+    await sincronizarSobrante(y,m,q);
+  });
+  if(!ok)return;
+  const d=await getPeriodo(y,m,q);
   // El ingreso es lo que activa una quincena: recalcular el semáforo
   await refreshActivePeriod();
   renderPanel();
@@ -2133,16 +2498,14 @@ window._setIncome=async()=>{
 };
 
 window._addExtra=async()=>{
-  const desc=sanitize(document.getElementById('ei-desc').value.trim());
+  const desc=limpiarTexto(document.getElementById('ei-desc').value);
   const amount=parseMoneyInput('ei-amt');
   if(!desc||!amount){toast('Completa descripción y valor');return;}
   if(amount>100000000){toast('Valor máximo: $ 100.000.000');return;}
   const{m}=CP;const y=CY;
   const q=viewMode==='m'?mQSel:CP.q;
-  const d=await getPeriodo(y,m,q);
-  d.extraIncome=d.extraIncome||[];
-  d.extraIncome.push({id:Date.now(),desc,amount,date:new Date().toISOString().split('T')[0]});
-  await savePeriodo(y,m,q,d);
+  const extra={id:nuevoId(),desc,amount,date:hoyLocal()};
+  if(!await guardar(()=>modificarPeriodo(y,m,q,d=>{d.extraIncome.push(extra);})))return;
   renderPanel();
   toast('Ingreso extra agregado');
 };
@@ -2150,35 +2513,33 @@ window._addExtra=async()=>{
 window._delExtra=async(id,q_override)=>{
   const{m}=CP;const y=CY;
   const q=q_override||(viewMode==='m'?mQSel:CP.q);
-  const d=await getPeriodo(y,m,q);
-  const removed=(d.extraIncome||[]).find(i=>i.id===id);
-  d.extraIncome=(d.extraIncome||[]).filter(i=>i.id!==id);
-  await savePeriodo(y,m,q,d);
+  let removed=null;
+  const ok=await guardar(()=>modificarPeriodo(y,m,q,d=>{
+    removed=d.extraIncome.find(i=>i.id===id)||null;
+    if(!removed)return false;
+    d.extraIncome=d.extraIncome.filter(i=>i.id!==id);
+  }));
+  if(!ok)return;
   if(removed){
-    _lastUndo={y,m,q,restore:(dd)=>{dd.extraIncome=dd.extraIncome||[];dd.extraIncome.push(removed);}};
+    _lastUndo={y,m,q,restore:(dd)=>{ if(dd.extraIncome.some(i=>i.id===removed.id))return false; dd.extraIncome.push(removed); }};
     toast('Ingreso extra eliminado',window._undoLast);
   }
   renderPanel();
 };
 
 window._addItem=async()=>{
-  const ref=sanitize(document.getElementById('iref').value.trim());
-  const desc=sanitize(document.getElementById('idesc').value.trim());
+  const ref=limpiarTexto(document.getElementById('iref').value);
+  const desc=limpiarTexto(document.getElementById('idesc').value);
   const amount=parseMoneyInput('iamt');
   const cat=document.getElementById('icat').value;
   const date=document.getElementById('idate').value;
-  const note=sanitize(document.getElementById('inote').value.trim());
+  const note=limpiarTexto(document.getElementById('inote').value);
   if(!desc||!amount){toast('Completa descripción y valor');return;}
   if(amount>100000000){toast('Valor máximo: $ 100.000.000');return;}
   const{m}=CP;const y=CY;
   // En vista mensual la quincena se deduce de la fecha elegida
-  const q=viewMode==='m'?(new Date(date+'T12:00:00').getDate()<=15?1:2):CP.q;
-  const d=await getPeriodo(y,m,q);
-  d.items=d.items||[];
-  const it={id:Date.now(),ref,desc,amount,cat,date};
-  if(note)it.note=note;
-  d.items.push(it);
-  await savePeriodo(y,m,q,d);
+  const q=viewMode==='m'?(partirFecha(date).d<=15?1:2):CP.q;
+  if(!await guardar(()=>crearGasto({y,m,q},{fecha:date,desc,monto:amount,cat,nota:note,ref})))return;
   lastCat=cat;lsSet('gq_lastCat',cat);
   renderPanel();
   toast(`Gasto guardado en Q${q}`);
@@ -2187,12 +2548,16 @@ window._addItem=async()=>{
 window._delItem=async(id,q_override)=>{
   const{m}=CP;const y=CY;
   const q=q_override||(viewMode==='m'?mQSel:CP.q);
-  const d=await getPeriodo(y,m,q);
-  const removed=(d.items||[]).find(i=>i.id===id);
-  d.items=(d.items||[]).filter(i=>i.id!==id);
-  await savePeriodo(y,m,q,d);
+  let removed=null;
+  if(!await guardar(async()=>{ removed=await eliminarGasto({y,m,q},id); }))return;
   if(removed){
-    _lastUndo={y,m,q,restore:(dd)=>{dd.items=dd.items||[];dd.items.push(removed);}};
+    // Deshacer también vuelve a marcar como pagado el pago vinculado
+    _lastUndo={y,m,q,restore:async(dd,tx)=>{
+      if(dd.items.some(i=>i.id===removed.id))return false;
+      await txPagoVinculado(tx,removed,p=>p.estado==='pendiente'
+        ?aPagado(p,{montoReal:removed.amount,fechaReal:removed.date,perReal:cacheKey(y,m,q),gastoId:removed.id}):null);
+      dd.items.push(removed);
+    }};
     toast('Movimiento eliminado',window._undoLast);
   }
   renderPanel();
@@ -2201,10 +2566,9 @@ window._delItem=async(id,q_override)=>{
 window._undoLast=async()=>{
   if(!_lastUndo)return;
   const{y,m,q,restore}=_lastUndo;
-  const d=await getPeriodo(y,m,q);
-  restore(d);
-  await savePeriodo(y,m,q,d);
+  if(!await guardar(()=>modificarPeriodo(y,m,q,(d,tx)=>restore(d,tx))))return;
   _lastUndo=null;
+  window._planInvalidar?.();
   renderPanel();
   toast('Acción revertida');
 };
@@ -2213,7 +2577,7 @@ window._undoLast=async()=>{
 window._addFavFromForm=async()=>{
   const descEl=document.getElementById('idesc'),catEl=document.getElementById('icat');
   if(!descEl||!catEl)return;
-  const desc=sanitize(descEl.value.trim());
+  const desc=limpiarTexto(descEl.value);
   const amount=parseMoneyInput('iamt');
   const cat=catEl.value;
   if(!desc||!amount){toast('Completa descripción y valor para guardar como favorito');return;}
@@ -2230,11 +2594,9 @@ window._useFav=async(id)=>{
   const fav=FAV_LISTA.find(f=>f.id===id);
   if(!fav)return;
   const{m}=CP;const y=CY;
-  const q=viewMode==='m'?(new Date().getDate()<=15?1:2):CP.q;
-  const d=await getPeriodo(y,m,q);
-  d.items=d.items||[];
-  d.items.push({id:Date.now(),ref:'',desc:fav.desc,amount:fav.amount,cat:fav.cat,date:new Date().toISOString().split('T')[0]});
-  await savePeriodo(y,m,q,d);
+  const hoy=hoyLocal();
+  const q=viewMode==='m'?(partirFecha(hoy).d<=15?1:2):CP.q;
+  if(!await guardar(()=>crearGasto({y,m,q},{fecha:hoy,desc:fav.desc,monto:fav.amount,cat:fav.cat})))return;
   lastCat=fav.cat;lsSet('gq_lastCat',fav.cat);
   renderPanel();
   toast(`${fav.desc} agregado`);
@@ -2378,7 +2740,7 @@ window.addPrest=async function(){
   if(!cuotas||cuotas<=0){toast('Ingresa el número de cuotas');return;}
   const cuota=calcCuota(monto,tasa,cuotas);
   const id=Date.now();
-  const loan={id,persona:sanitize(persona),desc:sanitize(desc),monto,tasa,cuotas,tipo,diaPago,inicio,
+  const loan={id,persona:limpiarTexto(persona),desc:limpiarTexto(desc),monto,tasa,cuotas,tipo,diaPago,inicio,
     fechaFin:calcEndDate(inicio,cuotas)||'',cuota:Math.round(cuota),totalCredito:Math.round(cuota*cuotas),
     cuotasPagadas:0,done:false,pagos:[],createdAt:new Date().toISOString()};
   const lista=await getPrest();
@@ -2390,31 +2752,53 @@ window.addPrest=async function(){
   await renderPrestPanel();
 };
 
+// Lee la lista de préstamos FRESCA dentro de la transacción tx, aplica
+// fn(lista) y la escribe en la misma transacción. Así el movimiento en la
+// quincena y la cuota del préstamo se guardan juntos o no se guarda ninguno
+// (antes eran dos escrituras sueltas: auditoría H10).
+async function txPrest(tx,fn){
+  const ref=doc(db,prestRef());
+  const snap=await tx.get(ref);
+  const lista=snap.exists()?(snap.data().lista||[]):[];
+  if(fn(lista)===false) return false;
+  tx.set(ref,{lista,updatedAt:serverTimestamp()});
+  return lista;
+}
+
 window.registrarPago=async function(id){
-  const lista=await getPrest();
-  const idx=lista.findIndex(l=>l.id===id);
-  if(idx<0)return;
-  const loan=lista[idx];
-  if(loan.done){toast('Este préstamo ya está completado');return;}
+  const lista0=await getPrest();
+  const loan0=lista0.find(l=>l.id===id);
+  if(!loan0)return;
+  if(loan0.done){toast('Este préstamo ya está completado');return;}
   if(!CP){toast('Selecciona una quincena activa primero');return;}
-  const d=await getPeriodo(CY,CP.m,CP.q);
-  const label=loan.desc?`${loan.desc} - ${loan.persona}`:`Cuota préstamo - ${loan.persona}`;
-  if(loan.tipo==='ingreso'){
-    d.extraIncome=d.extraIncome||[];
-    d.extraIncome.push({id:Date.now(),desc:`Pago préstamo - ${loan.persona} (cuota ${loan.cuotasPagadas+1}/${loan.cuotas})`,amount:loan.cuota,date:new Date().toISOString().split('T')[0]});
-  } else {
-    d.items=d.items||[];
-    d.items.push({id:Date.now(),ref:`prestamo-${id}`,desc:label,amount:loan.cuota,cat:'Préstamos',date:new Date().toISOString().split('T')[0]});
-  }
-  await savePeriodo(CY,CP.m,CP.q,d);
-  delete cache[cacheKey(CY,CP.m,CP.q)];
-  const numCuota=loan.cuotasPagadas+1;
-  loan.pagos=loan.pagos||[];
-  loan.pagos.push({num:numCuota,fecha:new Date().toISOString().split('T')[0],monto:loan.cuota,tipo:'cuota'});
-  loan.cuotasPagadas+=1;
-  if(loan.cuotasPagadas>=loan.cuotas)loan.done=true;
-  lista[idx]=loan;
-  await savePrest(lista);
+  const hoy=hoyLocal();
+  let numCuota=0, listaNueva=null, yaCompleto=false;
+  const ok=await guardar(()=>modificarPeriodo(CY,CP.m,CP.q,async(d,tx)=>{
+    let loan=null;
+    const r=await txPrest(tx,lista=>{
+      const idx=lista.findIndex(l=>l.id===id);
+      if(idx<0) return false;
+      loan={...lista[idx]};
+      if(loan.done){yaCompleto=true;return false;}
+      numCuota=loan.cuotasPagadas+1;
+      loan.pagos=[...(loan.pagos||[]),{num:numCuota,fecha:hoy,monto:loan.cuota,tipo:'cuota'}];
+      loan.cuotasPagadas+=1;
+      if(loan.cuotasPagadas>=loan.cuotas)loan.done=true;
+      lista[idx]=loan;
+    });
+    if(r===false) return false;
+    listaNueva=r;
+    if(loan.tipo==='ingreso'){
+      d.extraIncome.push({id:nuevoId(),desc:`Pago préstamo - ${loan.persona} (cuota ${numCuota}/${loan.cuotas})`,amount:loan.cuota,date:hoy});
+    } else {
+      const label=loan.desc?`${loan.desc} - ${loan.persona}`:`Cuota préstamo - ${loan.persona}`;
+      d.items.push(armarGasto({fecha:hoy,desc:label,monto:loan.cuota,cat:'Préstamos',ref:`prestamo-${id}`}));
+    }
+  }));
+  if(!ok)return;
+  if(yaCompleto){toast('Este préstamo ya está completado');await renderPrestPanel();return;}
+  if(!listaNueva)return;
+  cache['_prest']=listaNueva;
   toast(`Cuota ${numCuota} registrada en el período actual`);
   await renderPrestPanel();
 };
@@ -2431,28 +2815,47 @@ window.delPrest=function(id){
 window.abonarCapital=function(id){
   askInput('Abono a capital','El abono reduce el saldo pendiente y recalcula la cuota mensual.','Monto del abono','Registrar abono',async(monto)=>{
     if(!monto||monto<=0){toast('Ingresa un monto válido');return;}
-    const lista=await getPrest();
-    const idx=lista.findIndex(l=>l.id===id);
-    if(idx<0)return;
-    const loan=lista[idx];
-    if(loan.done){toast('Préstamo ya completado');return;}
-    const saldo=calcSaldoCapital(loan);
-    if(monto>=saldo){toast(`El abono no puede superar el saldo (${fmtPlain(saldo)})`);return;}
-    loan.pagos=loan.pagos||[];
-    const num=(loan.pagos.length>0?Math.max(...loan.pagos.map(p=>p.num)):0)+1;
-    loan.pagos.push({num,fecha:new Date().toISOString().split('T')[0],monto,tipo:'abono'});
-    const remaining=loan.cuotas-loan.cuotasPagadas;
-    if(remaining>0)loan.cuota=Math.round(calcCuota(saldo-monto,loan.tasa,remaining));
-    lista[idx]=loan;
-    await savePrest(lista);
-    if(loan.tipo==='ingreso'&&CP){
-      const d=await getPeriodo(CY,CP.m,CP.q);
-      d.extraIncome=d.extraIncome||[];
-      d.extraIncome.push({id:Date.now(),desc:`Abono capital — ${loan.persona}${loan.desc?' · '+loan.desc:''}`,amount:monto,date:new Date().toISOString().split('T')[0]});
-      await savePeriodo(CY,CP.m,CP.q,d);
-      delete cache[cacheKey(CY,CP.m,CP.q)];
+    const lista0=await getPrest();
+    const loan0=lista0.find(l=>l.id===id);
+    if(!loan0)return;
+    if(loan0.done){toast('Préstamo ya completado');return;}
+    const saldo0=calcSaldoCapital(loan0);
+    if(monto>=saldo0){toast(`El abono no puede superar el saldo (${fmtPlain(saldo0)})`);return;}
+    const hoy=hoyLocal();
+    let loanNuevo=null, listaNueva=null, problema='';
+    // El abono se aplica sobre el préstamo leído en la transacción
+    const aplicar=lista=>{
+      const idx=lista.findIndex(l=>l.id===id);
+      if(idx<0){problema='no existe';return false;}
+      const loan={...lista[idx]};
+      if(loan.done){problema='Préstamo ya completado';return false;}
+      const saldo=calcSaldoCapital(loan);
+      if(monto>=saldo){problema=`El abono no puede superar el saldo (${fmtPlain(saldo)})`;return false;}
+      const num=((loan.pagos||[]).length>0?Math.max(...loan.pagos.map(p=>p.num)):0)+1;
+      loan.pagos=[...(loan.pagos||[]),{num,fecha:hoy,monto,tipo:'abono'}];
+      const remaining=loan.cuotas-loan.cuotasPagadas;
+      if(remaining>0)loan.cuota=Math.round(calcCuota(saldo-monto,loan.tasa,remaining));
+      lista[idx]=loan; loanNuevo=loan;
+    };
+    let ok;
+    if(loan0.tipo==='ingreso'&&CP){
+      // Préstamo que te deben: el abono entra como ingreso en la quincena actual
+      ok=await guardar(()=>modificarPeriodo(CY,CP.m,CP.q,async(d,tx)=>{
+        const r=await txPrest(tx,aplicar);
+        if(r===false) return false;
+        listaNueva=r;
+        d.extraIncome.push({id:nuevoId(),desc:`Abono capital — ${loanNuevo.persona}${loanNuevo.desc?' · '+loanNuevo.desc:''}`,amount:monto,date:hoy});
+      }));
+    } else {
+      ok=await guardar(async()=>{
+        try{ listaNueva=await runTransaction(db,tx=>txPrest(tx,aplicar)); }
+        catch(e){ throw new ErrorGuardado(e&&e.message||'error'); }
+      });
     }
-    toast(`Abono registrado · Nueva cuota ${fmtPlain(loan.cuota)}`);
+    if(!ok)return;
+    if(problema){toast(problema);await renderPrestPanel();return;}
+    if(listaNueva) cache['_prest']=listaNueva;
+    toast(`Abono registrado · Nueva cuota ${fmtPlain(loanNuevo.cuota)}`);
     await renderPrestPanel();
   });
 };
@@ -2754,7 +3157,7 @@ window._toggleCat=async(idx,activa)=>{
 };
 window._addCat=async()=>{
   const el=document.getElementById('new-cat');
-  const nombre=sanitize((el.value||'').trim());
+  const nombre=limpiarTexto((el.value||'').trim());
   if(!nombre){toast('Escribe un nombre');return;}
   if(CATS_OBJ.find(c=>c.nombre.toLowerCase()===nombre.toLowerCase())){toast('Esa categoría ya existe');return;}
   CATS_OBJ.push({nombre,activa:true,color:getNextColor()});
@@ -2869,10 +3272,10 @@ window.guardarAjuste=async()=>{
   const neg=raw.trim().startsWith('-');
   const monto=(neg?-1:1)*Math.round(parseFloat(raw.replace(/[^\d]/g,''))||0);
   if(monto===0){toast('Ingresa un monto diferente de cero');return;}
-  const nota=sanitize((document.getElementById('ajuste-nota').value||'').trim());
+  const nota=limpiarTexto((document.getElementById('ajuste-nota').value||'').trim());
   // Se aplica a la quincena en curso (la activa), no a todas
   const per=perKey(ACTIVE||getActivePeriod());
-  AJUSTE_LISTA.push({id:Date.now(),monto,nota,fecha:new Date().toISOString().split('T')[0],per});
+  AJUSTE_LISTA.push({id:Date.now(),monto,nota,fecha:hoyLocal(),per});
   await _persistAjuste();
   const p=perDeKey(per); await propagarSobrante(p.y,p.m,p.q);
   document.getElementById('ajuste-amt').value='';
@@ -2895,14 +3298,19 @@ window.quitarAjusteItem=function(id){
 window.cleanPeriod=function(){
   askConfirm('Limpiar quincena actual',`Se borrarán los ingresos y movimientos de ${MN[CP.m]} Q${CP.q}.`,'Limpiar',async()=>{
     const{m,q}=CP;const y=CY;
-    await savePeriodo(y,m,q,emptyP());
+    if(!await guardar(()=>modificarPeriodo(y,m,q,d=>{Object.assign(d,emptyP());},{limite:false})))return;
     toast('Quincena limpiada');
     renderConfigPanel();
   },true);
 };
 window.cleanYear=function(){
   askConfirm(`Limpiar el año ${CY}`,'Se borrarán los 24 períodos del año seleccionado.','Limpiar año',async()=>{
-    for(let mi=0;mi<12;mi++)for(const q of[1,2]) await savePeriodo(CY,mi,q,emptyP());
+    const ok=await guardar(async()=>{
+      for(let mi=0;mi<12;mi++)for(const q of[1,2])
+        await modificarPeriodo(CY,mi,q,d=>{Object.assign(d,emptyP());},{limite:false,propagar:false});
+      await propagarSobrante(CY,11,2);      // el año siguiente ya no recibe sobrante de este
+    });
+    if(!ok)return;
     toast(`Año ${CY} limpiado`);
     renderConfigPanel();
   },true);
@@ -2935,8 +3343,10 @@ window.fixSobrantes=function(){
         for(let mi=0;mi<12;mi++)for(const q of[1,2]) delete cache[cacheKey(y,mi,q)];
         for(const{mi,q,d} of await loadYear(y)){
           if((!d.income||d.income===0)&&d.transferIn>0){
-            d.transferIn=0;d.transferLabel='';
-            await savePeriodo(y,mi,q,d);
+            await modificarPeriodo(y,mi,q,x=>{
+              if(x.income>0||!(x.transferIn>0))return false;
+              x.transferIn=0;x.transferLabel='';
+            },{limite:false,propagar:false});
             limpiados++;
           }
         }
@@ -3035,7 +3445,8 @@ function askInput(title,desc,label,btnLabel,fn){
   document.body.appendChild(el);
   document.getElementById('ask-cancel').onclick=()=>el.remove();
   document.getElementById('ask-ok').onclick=async()=>{
-    const v=parseFloat(String(document.getElementById('ask-input-val').value).replace(/\./g,''))||0;
+    // evalMoney: el campo admite sumas ("100.000+50.000") como los demás montos
+    const v=evalMoney(document.getElementById('ask-input-val').value);
     el.remove();
     await fn(v);
   };
@@ -3068,6 +3479,7 @@ document.addEventListener('keydown',e=>{
     if(el&&el.style.display!=='none')el.style.display='none';
   });
   document.getElementById('input-modal')?.remove();
+  document.getElementById('plan-modal')?.remove();
 });
 
 // ══════════════════════════════════════════════════════════════════════
@@ -3161,6 +3573,18 @@ window.installPWA=async()=>{
 // ══════════════════════════════════════════════════════════════════════
 //  PWA — service worker
 // ══════════════════════════════════════════════════════════════════════
+// Módulo de planeación: recibe Firestore y las funciones de la app en vez de
+// importarlas, para usar exactamente la misma lógica de guardado
+initPlaneacion({
+  db, doc, getDoc, setDoc, deleteDoc, getDocs, collection, runTransaction, writeBatch, serverTimestamp,
+  userRef, loadYear, getPeriodo, modificarPeriodo, guardar, ErrorGuardado, nuevoId, armarGasto, limpiarTexto, evalMoney,
+  activa:()=>ACTIVE||getActivePeriod(), anio:()=>CY, categorias:()=>CATS,
+  ajustes:()=>{const o={};for(const e of AJUSTE_LISTA) if(e.per) o[e.per]=(o[e.per]||0)+e.monto;return o;},
+  esc, fmtPlain, toast, askConfirm, spinner, MN, MN_S,
+  irAQuincena:(y,m,q)=>window._jumpToPeriod(y,m,q),
+  refrescarLateral:refrescarSaldoLateral,
+});
+
 if('serviceWorker' in navigator){
   window.addEventListener('load',()=>{
     navigator.serviceWorker.register('/sw.js')
