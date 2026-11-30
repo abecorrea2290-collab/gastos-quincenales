@@ -4,6 +4,12 @@ Todos los cambios importantes de la app se documentan aquí. El detalle de cada 
 
 ---
 
+## [2.10.0] - 2026-11-30 — Déficits y cifras que cuadran
+- El déficit de una quincena pasa a la siguiente (antes desaparecía): Panel, Resumen anual y Planeación dan el mismo saldo de cierre.
+- Resumen anual: "Ahorro del año" y "Saldo al cierre" (con lo que venía del año anterior); columna de saldo al cierre por mes.
+- Estimación: "Ahorro promedio" en vez de un "saldo" que ignoraba los sobrantes; nuevo "Saldo esperado al cerrar la próxima quincena".
+- Corregido: cambiar rápido de quincena podía dejar otra en pantalla.
+
 ## [2.9.0] - 2026-11-30 — Pagos repetidos
 - Un pago programado se puede repetir cada quincena o cada mes (de 2 a 60 veces). Respeta los fines de mes: 31 ene → 28 feb → 31 mar.
 - Editar o borrar "solo este" o "este y los siguientes"; los ya pagados nunca se tocan.
