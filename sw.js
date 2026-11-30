@@ -1,8 +1,9 @@
-const CACHE_NAME = 'gastos-gq-v2.4.1';
+const CACHE_NAME = 'gastos-gq-v2.5.0';
 const ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/js/quincenas.js',
   '/assets/icon-192.png',
   '/assets/icon-512.png',
   'https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css',
