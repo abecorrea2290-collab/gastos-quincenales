@@ -21,7 +21,7 @@
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.10.1</title>
+<title>Gastos GQ v2.10.2</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -1040,6 +1040,12 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='#c07b86', ST_ACTIVO='#7fae9c', ST_PROXIMO='var(--color-neutral-600)';
 
 const CHANGELOG=[
+  { ver:'2.10.2', date:'2026-11-30', changes:[
+    'Corregido: la versión 2.10.1 arrastraba plata a través de quincenas en las que no registraste nada (ni salario ni gastos), y aparecía saldo que en realidad ya se había gastado. Ahora una quincena sin nada registrado corta la cadena, como antes',
+    'Una quincena sin salario pero con gastos, ingresos o nivelación sí sigue recibiendo y pasando su saldo',
+    'Si registras algo en una quincena que estaba vacía, entra a la cadena; si la vuelves a dejar vacía, sale',
+    'Los saldos se recalculan una vez al abrir la app para retirar lo que se había arrastrado de más',
+  ]},
   { ver:'2.10.1', date:'2026-11-30', changes:[
     'Cada quincena arrastra el saldo de la anterior aunque no tenga salario registrado: si dejaste de registrar unos meses, el sobrante ya no se pierde en el hueco. Solo las quincenas futuras esperan a que llegue su salario',
     'Resumen anual: la tabla por mes muestra "Viene de antes", ingresos, gastos y "Saldo al cierre" (lo que viene + ingresos − gastos), y aparte el ahorro del mes. Un ahorro negativo ya no se pinta como si el saldo fuera negativo',
@@ -1361,7 +1367,10 @@ async function modificarPeriodo(y,m,q,fn,{limite=true,propagar=true}={}){
   setSyncStatus('ok','Sincronizado · Firestore');
   // Cualquier cambio en una quincena altera su saldo de cierre: el sobrante
   // que recibió la siguiente tiene que seguirlo, no quedarse congelado.
-  if(res.escrito&&propagar) await propagarSobrante(y,m,q);
+  if(res.escrito&&propagar){
+    try{ await sincronizarSobrante(y,m,q); }catch(e){}
+    await propagarSobrante(y,m,q);
+  }
   return res.d;
 }
 // Envoltorio para las acciones del usuario: si no se pudo guardar, avisa y
@@ -1430,20 +1439,29 @@ async function eliminarGasto(per,id){
 // y cualquier gasto que se agregara o editara después en la quincena anterior
 // dejaba el sobrante desfasado — y el error se arrastraba a las siguientes.
 function etiquetaSobrante(p,y,monto=1){return `${monto<0?'Déficit':'Sobrante'} ${MN[p.m]} Q${p.q}${p.y!==y?' '+p.y:''}`;}
-// Una quincena pasada o en curso (hasta la activa) recibe y pasa su saldo
-// aunque no tenga salario registrado: así un hueco en el historial (meses sin
-// registrar) no corta la cadena. Las futuras sin salario no reciben nada.
+// Las futuras (después de la activa) sin salario no reciben nada todavía.
 function yaEmpezo(y,m,q){ return cmpPer({y,m,q},ACTIVE||getActivePeriod())<=0; }
+// Una quincena "participa" en la cadena si tiene salario o algún movimiento
+// registrado (gasto, ingreso adicional o nivelación). Una quincena SIN NADA
+// registrado es un hueco: no se sabe qué pasó con la plata en esas semanas,
+// así que la cadena se corta ahí. v2.10.1 la cruzaba y aparecía plata que en
+// realidad se había gastado sin anotarse. El sobrante recibido NO cuenta como
+// movimiento (si no, un hueco que ya lo recibió nunca se podría limpiar).
+function participa(d,y,m,q){
+  return d.income>0||(d.items||[]).length>0||(d.extraIncome||[]).length>0||ajusteDe(y,m,q)!==0;
+}
 async function sincronizarSobrante(y,m,q){
   const actual=await getPeriodo(y,m,q);
   if(actual._falla) return false;
   if(!(actual.income>0)&&!yaEmpezo(y,m,q)) return false;            // futura sin salario: aún no recibe
-  const pb=await prevBalance(y,m,q);
+  // Un hueco (nada registrado) no recibe; si antes recibió algo, se limpia
+  const pb=participa(actual,y,m,q)?await prevBalance(y,m,q):0;
   if(pb===null) return false;                                          // no se pudo leer la anterior
   const label=pb!==0?etiquetaSobrante(prevQ(y,m,q),y,pb):'';
   if((actual.transferIn||0)===pb&&(actual.transferLabel||'')===label) return false;
   await modificarPeriodo(y,m,q,d=>{
     if(!(d.income>0)&&!yaEmpezo(y,m,q)) return false;
+    if(!participa(d,y,m,q)&&pb!==0) return false;                    // cambió mientras tanto: se reintenta luego
     if((d.transferIn||0)===pb&&(d.transferLabel||'')===label) return false;
     d.transferIn=pb; d.transferLabel=label;
   },{limite:false,propagar:false});
@@ -1663,10 +1681,10 @@ async function initApp(){
   // Los sobrantes guardados antes podían haber quedado congelados con un valor
   // viejo (v2.4.0), sin la nivelación (v2.4.1) o con el déficit borrado
   // (antes de v2.10.0). Se recalculan una vez por dispositivo.
-  if(lsGet('gq_resync_2101')!=='1'){
+  if(lsGet('gq_resync_2102')!=='1'){
     setTimeout(async()=>{
       const n=await recalcularSobrantes();
-      lsSet('gq_resync_2101','1');
+      lsSet('gq_resync_2102','1');
       if(n>0){ toast(`${n} quincena${n!==1?'s':''} ajustada${n!==1?'s':''} al cierre real (incluye déficits)`); renderPanel(); }
     },3500);
   }
@@ -1732,9 +1750,10 @@ async function prevBalance(y,m,q){
   const p=prevQ(y,m,q);
   const d=await getPeriodo(p.y,p.m,p.q);
   if(d._falla) return null;
-  // Sin salario: si ya empezó, su saldo es lo que recibió ± lo que se movió en
-  // ella; si es futura, no hay nada que pasar
+  // Futura sin salario o hueco sin nada registrado: no pasa nada. Una quincena
+  // sin salario pero con movimientos sí pasa su saldo (recibido ± movimientos)
   if(!(d.income>0) && !yaEmpezo(p.y,p.m,p.q)) return 0;
+  if(!participa(d,p.y,p.m,p.q)) return 0;
   const tIn=(d.income||0)+(d.transferIn||0)+(d.extraIncome||[]).reduce((a,i)=>a+i.amount,0);
   // v2.10.0: también pasa el DÉFICIT. Antes había piso en 0 y la plata que
   // faltó en una quincena desaparecía: el Panel mostraba más saldo del real y
@@ -2681,7 +2700,7 @@ window.renderDash=async function(){
     -(d.items||[]).reduce((a,i)=>a+i.amount,0)+ajusteDe(y,mi,q);
   // Quincenas que ya empezaron (hasta la activa): todas llevan saldo, tengan o
   // no salario registrado, así un mes sin registrar no corta la cadena
-  const empezadas=results.filter(({mi,q})=>yaEmpezo(y,mi,q));
+  const empezadas=results.filter(({mi,q,d})=>yaEmpezo(y,mi,q)&&participa(d,y,mi,q));
   const ultima=empezadas[empezadas.length-1];
   const cierreAnio=ultima?cierreDe(ultima.d,ultima.mi,ultima.q):null;
   const ene=results.find(({mi,q})=>mi===0&&q===1);

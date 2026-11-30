@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gastos-gq-v2.10.1';
+const CACHE_NAME = 'gastos-gq-v2.10.2';
 const ASSETS = [
   '/',
   '/index.html',
