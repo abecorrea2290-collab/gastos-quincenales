@@ -21,7 +21,7 @@
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.9.0</title>
+<title>Gastos GQ v2.10.0</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -315,6 +315,8 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 /* ── PAY BAR / BANNERS ─────────────────────────────────────────────── */
 .paybar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 16px;border-radius:10px;background:linear-gradient(120deg,#232532,#1b1d2c 72%);box-shadow:var(--shadow-sm)}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--color-bg);font-size:12px;color:var(--color-neutral-300)}
+.banner-accent.banner-deficit{background:color-mix(in srgb, var(--st-cerrado) 16%, var(--color-surface));color:var(--color-neutral-100)}
+.banner-accent.banner-deficit strong{color:#e3a9b1}
 .banner-accent{display:flex;align-items:center;gap:9px;padding:10px 14px;border-radius:9px;background:var(--color-accent-900);color:var(--color-accent-200);font-size:12.5px}
 .chip-insight{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:var(--color-surface);font-size:12px;color:var(--color-neutral-300)}
 .chip-fav{display:inline-flex;align-items:center;gap:7px;padding:5px 10px 5px 12px;border-radius:999px;border:1px solid var(--color-divider);background:var(--color-bg);color:var(--color-neutral-300);font:inherit;font-size:11.5px;cursor:pointer}
@@ -1036,6 +1038,14 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='#c07b86', ST_ACTIVO='#7fae9c', ST_PROXIMO='var(--color-neutral-600)';
 
 const CHANGELOG=[
+  { ver:'2.10.0', date:'2026-11-30', changes:[
+    'El déficit también pasa a la siguiente quincena: si una quincena cierra en negativo, la siguiente lo descuenta (antes ese faltante desaparecía y el Panel mostraba más saldo del real). Aviso en rojo en la quincena que lo recibe',
+    'Panel, Resumen anual y Planeación ahora dan el mismo saldo de cierre. Los saldos se recalculan una vez al abrir la app',
+    'Resumen anual: "Saldo neto" pasa a ser dos cifras claras — "Ahorro del año" (ingresos − gastos) y "Saldo al cierre" (el del Panel, con lo que venía del año anterior). La tabla por mes suma la columna "Saldo al cierre"',
+    'Estimación: lo que decía "Saldo proyectado" era el ahorro por quincena y ahora se llama así. Nueva tarjeta "Saldo esperado al cerrar la próxima quincena", que parte del saldo real de hoy con su sobrante',
+    'Estimación: la mejor y la peor quincena usan el ahorro real y mencionan el saldo con el que cerraron, igual al del Panel',
+    'Corregido: al cambiar rápido de quincena, a veces quedaba en pantalla una quincena distinta a la elegida',
+  ]},
   { ver:'2.9.0', date:'2026-11-30', changes:[
     'Pagos repetidos: al programar un pago puedes repetirlo cada quincena o cada mes (de 2 a 60 veces), con vista previa de las fechas',
     'Las fechas respetan los fines de mes: una cuota del 31 cae el 28 de febrero y vuelve al 31 en marzo',
@@ -1411,13 +1421,13 @@ async function eliminarGasto(per,id){
 // la anterior. Antes se copiaba una sola vez, al registrar el primer ingreso,
 // y cualquier gasto que se agregara o editara después en la quincena anterior
 // dejaba el sobrante desfasado — y el error se arrastraba a las siguientes.
-function etiquetaSobrante(p,y){return `Sobrante ${MN[p.m]} Q${p.q}${p.y!==y?' '+p.y:''}`;}
+function etiquetaSobrante(p,y,monto=1){return `${monto<0?'Déficit':'Sobrante'} ${MN[p.m]} Q${p.q}${p.y!==y?' '+p.y:''}`;}
 async function sincronizarSobrante(y,m,q){
   const actual=await getPeriodo(y,m,q);
   if(actual._falla||!actual.income||actual.income<=0) return false;   // sin ingreso no recibe sobrante
   const pb=await prevBalance(y,m,q);
   if(pb===null) return false;                                          // no se pudo leer la anterior
-  const label=pb>0?etiquetaSobrante(prevQ(y,m,q),y):'';
+  const label=pb!==0?etiquetaSobrante(prevQ(y,m,q),y,pb):'';
   if((actual.transferIn||0)===pb&&(actual.transferLabel||'')===label) return false;
   await modificarPeriodo(y,m,q,d=>{
     if(!d.income||d.income<=0) return false;
@@ -1638,12 +1648,13 @@ async function initApp(){
     setTimeout(()=>limpiarSobrantesHuerfanos(CY).then(()=>lsSet('gq_fix_'+CY,'1')),3000);
   }
   // Los sobrantes guardados antes podían haber quedado congelados con un valor
-  // viejo (v2.4.0) o sin la nivelación (v2.4.1). Se recalculan una vez.
-  if(lsGet('gq_resync_241')!=='1'){
+  // viejo (v2.4.0), sin la nivelación (v2.4.1) o con el déficit borrado
+  // (antes de v2.10.0). Se recalculan una vez por dispositivo.
+  if(lsGet('gq_resync_2100')!=='1'){
     setTimeout(async()=>{
       const n=await recalcularSobrantes();
-      lsSet('gq_resync_241','1');
-      if(n>0){ toast(`${n} sobrante${n!==1?'s':''} ajustado${n!==1?'s':''} al cierre real`); renderPanel(); }
+      lsSet('gq_resync_2100','1');
+      if(n>0){ toast(`${n} quincena${n!==1?'s':''} ajustada${n!==1?'s':''} al cierre real (incluye déficits)`); renderPanel(); }
     },3500);
   }
 }
@@ -1654,9 +1665,9 @@ async function limpiarSobrantesHuerfanos(y){
   try{
     const periodos=await loadYear(y);
     for(const{mi,q,d} of periodos){
-      if((!d.income||d.income===0) && d.transferIn>0){
+      if((!d.income||d.income===0) && d.transferIn){
         await modificarPeriodo(y,mi,q,x=>{
-          if(x.income>0||!(x.transferIn>0))return false;
+          if(x.income>0||!x.transferIn)return false;
           x.transferIn=0; x.transferLabel='';
         },{limite:false,propagar:false});
         limpiados++;
@@ -1710,7 +1721,10 @@ async function prevBalance(y,m,q){
   if(d._falla) return null;
   if(!d.income || d.income===0) return 0;
   const tIn=d.income+d.transferIn+(d.extraIncome||[]).reduce((a,i)=>a+i.amount,0);
-  return Math.max(0,tIn-(d.items||[]).reduce((a,i)=>a+i.amount,0)+ajusteDe(p.y,p.m,p.q));
+  // v2.10.0: también pasa el DÉFICIT. Antes había piso en 0 y la plata que
+  // faltó en una quincena desaparecía: el Panel mostraba más saldo del real y
+  // no cuadraba con el Resumen anual ni con Planeación.
+  return tIn-(d.items||[]).reduce((a,i)=>a+i.amount,0)+ajusteDe(p.y,p.m,p.q);
 }
 
 // ── TEMA: color de acento ─────────────────────────────────────────────
@@ -1818,7 +1832,11 @@ window.setQ=function(q){ CP={m:CP.m,q}; marcarAnimacion(); renderPanel(); };
 // ══════════════════════════════════════════════════════════════════════
 //  PANEL (quincenal / mensual)
 // ══════════════════════════════════════════════════════════════════════
-function renderPanel(){ return viewMode==='m'?renderMonthly():renderMain(); }
+// Cada pintado del Panel lleva un número de turno. Si mientras espera los
+// datos empieza otro (cambiar de mes, guardar…), el viejo no escribe nada:
+// antes podía terminar después del nuevo y dejar en pantalla otra quincena.
+let _turnoPanel=0;
+function renderPanel(){ _turnoPanel++; return viewMode==='m'?renderMonthly():renderMain(); }
 
 // ── Control de animaciones ────────────────────────────────────────────
 // Solo se anima al navegar (cambiar de panel, mes, quincena, año o vista).
@@ -2108,7 +2126,8 @@ function buildIncomeSection(data,extra,totalIn){
       <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--color-bg);font-size:12.5px">
         <span>Base <span class="num" style="color:var(--color-text)">${fmtPlain(data.income)}</span></span>
         ${extra>0?`<span>+ Extra <span class="num" style="color:var(--color-accent-300)">${fmtPlain(extra)}</span></span>`:''}
-        ${data.transferIn>0?`<span>+ Sobrante <span class="num" style="color:var(--color-accent-300)">${fmtPlain(data.transferIn)}</span></span>`:''}
+        ${data.transferIn>0?`<span>+ Sobrante <span class="num" style="color:var(--color-accent-300)">${fmtPlain(data.transferIn)}</span></span>`
+          :data.transferIn<0?`<span>− Déficit anterior <span class="num" style="color:var(--st-cerrado)">${fmtPlain(data.transferIn)}</span></span>`:''}
         <span style="margin-left:auto">= Total <span class="num" style="color:var(--color-text)">${fmtPlain(totalIn)}</span></span>
       </div>`,fmtPlain(data.income))}
     ${secCollapsible('extra','Ingresos adicionales',`
@@ -2146,7 +2165,8 @@ function buildPanel(ctx){
       </div>
     </section>
 
-    ${data.transferIn>0?`<div class="banner-accent"><i class="ph ph-arrow-u-down-left" style="font-size:16px;flex:none"></i><span><strong>${esc(data.transferLabel||'Sobrante')}:</strong> <span class="num">${fmtPlain(data.transferIn)}</span> sumado al disponible</span></div>`:''}
+    ${data.transferIn>0?`<div class="banner-accent"><i class="ph ph-arrow-u-down-left" style="font-size:16px;flex:none"></i><span><strong>${esc(data.transferLabel||'Sobrante')}:</strong> <span class="num">${fmtPlain(data.transferIn)}</span> sumado al disponible</span></div>`
+      :data.transferIn<0?`<div class="banner-accent banner-deficit"><i class="ph ph-arrow-u-down-left" style="font-size:16px;flex:none"></i><span><strong>${esc(data.transferLabel||'Déficit')}:</strong> <span class="num">${fmtPlain(data.transferIn)}</span> que faltaron se restan del disponible</span></div>`:''}
 
     <section class="hero">
       <div class="hero-l">
@@ -2180,7 +2200,7 @@ function buildPanel(ctx){
       ${statCard('ph ph-scales','Saldo',fmtSigned(balA),balA>=0?'var(--color-accent)':'var(--st-cerrado)',
         // Lo que se traspasa es el saldo sin nivelación y nunca negativo:
         // decirlo evita que el sobrante siguiente "no cuadre" con esta cifra
-        bal<0?'Déficit · no pasa sobrante'
+        bal<0?'Déficit · pasa a la siguiente quincena'
           :'→ siguiente período','')}
       ${statsExtra||''}
     </section>
@@ -2227,7 +2247,9 @@ async function renderMain(){
   const body=document.getElementById('panel-body');
   body.innerHTML=spinner('Cargando…');
   const pq=prevQ(y,m,q);
+  const turno=_turnoPanel;
   const [data,prevData]=await Promise.all([getPeriodo(y,m,q),getPeriodo(pq.y,pq.m,pq.q)]);
+  if(turno!==_turnoPanel) return;          // llegó un pintado más nuevo
 
   const items=data.items||[];
   const extra=(data.extraIncome||[]).reduce((a,i)=>a+i.amount,0);
@@ -2235,7 +2257,8 @@ async function renderMain(){
   const totalOut=items.reduce((a,i)=>a+i.amount,0);
   const aj=ajusteDe(y,m,q);
   const bal=totalIn-totalOut+aj;
-  const pct=totalIn>0?Math.round(totalOut/totalIn*100):0;
+  // Con un déficit mayor que el ingreso el disponible es ≤ 0: cualquier gasto ya es el 100 %
+  const pct=totalIn>0?Math.round(totalOut/totalIn*100):(totalOut>0?100:0);
 
   const pd=payDate(y,m,q);
   const today=new Date();today.setHours(0,0,0,0);
@@ -2274,7 +2297,9 @@ async function renderMonthly(){
   const m=CP.m,y=CY;
   const body=document.getElementById('panel-body');
   body.innerHTML=spinner('Cargando mes…');
+  const turno=_turnoPanel;
   const [dQ1,dQ2]=await Promise.all([getPeriodo(y,m,1),getPeriodo(y,m,2)]);
+  if(turno!==_turnoPanel) return;          // llegó un pintado más nuevo
 
   const items=[...(dQ1.items||[]).map(i=>({...i,_q:1})),...(dQ2.items||[]).map(i=>({...i,_q:2}))];
   const allExtra=[...(dQ1.extraIncome||[]).map(i=>({...i,_q:1})),...(dQ2.extraIncome||[]).map(i=>({...i,_q:2}))];
@@ -2287,7 +2312,8 @@ async function renderMonthly(){
   const totalOut=items.reduce((a,i)=>a+i.amount,0);
   const aj=ajusteDe(y,m,1)+ajusteDe(y,m,2);
   const bal=totalIn-totalOut+aj;
-  const pct=totalIn>0?Math.round(totalOut/totalIn*100):0;
+  // Con un déficit mayor que el ingreso el disponible es ≤ 0: cualquier gasto ya es el 100 %
+  const pct=totalIn>0?Math.round(totalOut/totalIn*100):(totalOut>0?100:0);
 
   const pdQ1=payDate(y,m,1),pdQ2=payDate(y,m,2);
   const merged={income:dQ1.income+dQ2.income,transferIn:dQ1.transferIn||0,
@@ -2494,7 +2520,8 @@ window._setIncome=async()=>{
   // El ingreso es lo que activa una quincena: recalcular el semáforo
   await refreshActivePeriod();
   renderPanel();
-  toast('Ingreso guardado'+(esPrimerIngreso&&d.transferIn>0?` · Sobrante ${fmtPlain(d.transferIn)} transferido`:''));
+  toast('Ingreso guardado'+(esPrimerIngreso&&d.transferIn>0?` · Sobrante ${fmtPlain(d.transferIn)} transferido`
+    :esPrimerIngreso&&d.transferIn<0?` · Déficit anterior de ${fmtPlain(d.transferIn)} descontado`:''));
 };
 
 window._addExtra=async()=>{
@@ -2630,16 +2657,30 @@ window.renderDash=async function(){
   // Nivelaciones del año, por mes: forman parte del saldo igual que en el panel
   const ajMes=new Array(12).fill(0);
   AJUSTE_LISTA.forEach(e=>{const p=perDeKey(e.per);if(p.y===y)ajMes[p.m]+=e.monto;});
+  // Ahorro del año: lo que entró menos lo que salió en el año (sin sobrantes,
+  // que son la misma plata pasando de una quincena a otra)
   const bal=totalIn-totalOut+ajMes.reduce((a,v)=>a+v,0);
+  // Saldo al cierre: el del Panel en la última quincena del año con salario
+  // (incluye el sobrante o déficit que venía del año anterior)
+  const cierreDe=(d,mi,q)=>(d.income||0)+(d.transferIn||0)+(d.extraIncome||[]).reduce((a,i)=>a+i.amount,0)
+    -(d.items||[]).reduce((a,i)=>a+i.amount,0)+ajusteDe(y,mi,q);
+  const conSalario=results.filter(({d})=>d.income>0);
+  const ultima=conSalario[conSalario.length-1];
+  const cierreAnio=ultima?cierreDe(ultima.d,ultima.mi,ultima.q):null;
+  const ene=results.find(({mi,q})=>mi===0&&q===1);
+  const deAntes=ene&&ene.d.income>0?(ene.d.transferIn||0):0;
+  const cierreMes=new Array(12).fill(null);
+  for(const{mi,q,d} of conSalario) cierreMes[mi]=cierreDe(d,mi,q);   // queda el de la última quincena con salario del mes
 
   const catRows=Object.entries(catTotals).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   const maxCat=catRows.length?catRows[0][1]:1;
 
   body.innerHTML=`
-    <section class="grid3">
-      <div class="stat"><div class="stat-lbl">Total ingresos</div><div class="stat-val num" style="color:var(--color-accent)">${fmtPlain(totalIn)}</div></div>
+    <section class="grid4">
+      <div class="stat"><div class="stat-lbl">Total ingresos</div><div class="stat-val num" style="color:var(--color-accent)">${fmtPlain(totalIn)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">Salarios e ingresos adicionales</div></div>
       <div class="stat"><div class="stat-lbl">Total gastos</div><div class="stat-val num">${fmtPlain(totalOut)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">${totalItems} movimientos</div></div>
-      <div class="stat"><div class="stat-lbl">Saldo neto</div><div class="stat-val num" style="color:${bal>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(bal)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">${bal>=0?'Superávit anual':'Déficit anual'}</div></div>
+      <div class="stat"><div class="stat-lbl">Ahorro del año</div><div class="stat-val num" style="color:${bal>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(bal)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">Ingresos − gastos ± nivelación${bal<0?' · gastaste más de lo que entró':''}</div></div>
+      <div class="stat"><div class="stat-lbl">Saldo al cierre</div><div class="stat-val num" style="color:${cierreAnio===null?'inherit':cierreAnio>=0?'var(--color-accent)':'var(--st-cerrado)'}">${cierreAnio===null?'—':fmtSigned(cierreAnio)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">${ultima?`Saldo del Panel en ${MN_S[ultima.mi]} Q${ultima.q}`:'Sin quincenas con salario'}${deAntes?` · incluye ${fmtSigned(deAntes)} ${deAntes>0?'que sobraron':'de déficit'} de ${y-1}`:''}</div></div>
     </section>
 
     <section class="sec">
@@ -2656,7 +2697,7 @@ window.renderDash=async function(){
     <section class="sec-flush">
       <div style="padding:16px 18px 6px"><h4 style="margin:0">Resumen por mes</h4></div>
       <div style="overflow-x:auto"><table class="table">
-        <thead><tr><th style="padding-left:18px">Mes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Neto</th><th style="text-align:right;padding-right:18px">% Uso</th></tr></thead>
+        <thead><tr><th style="padding-left:18px">Mes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Ahorro</th><th style="text-align:right">Saldo al cierre</th><th style="text-align:right;padding-right:18px">% Uso</th></tr></thead>
         <tbody>${MN.map((name,mi)=>{
           const b=monthIn[mi]-monthOut[mi]+ajMes[mi];
           const p=monthIn[mi]>0?Math.round(monthOut[mi]/monthIn[mi]*100):0;
@@ -2665,6 +2706,7 @@ window.renderDash=async function(){
             <td class="num" style="text-align:right;color:var(--color-accent-300)">${fmtPlain(monthIn[mi])}</td>
             <td class="num" style="text-align:right;color:var(--color-neutral-300)">${fmtPlain(monthOut[mi])}</td>
             <td class="num" style="text-align:right;color:${b>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(b)}</td>
+            <td class="num" style="text-align:right;color:${cierreMes[mi]===null?'var(--color-neutral-600)':cierreMes[mi]>=0?'var(--color-text)':'var(--st-cerrado)'}">${cierreMes[mi]===null?'—':fmtSigned(cierreMes[mi])}</td>
             <td class="num" style="text-align:right;padding-right:18px;color:var(--color-neutral-500)">${p}%</td>
           </tr>`;
         }).join('')}</tbody>
@@ -2927,13 +2969,20 @@ window.calcEstimacion=async function(){
           const cats={};
           items.forEach(i=>{if(i.cat&&i.amount)cats[i.cat]=(cats[i.cat]||0)+i.amount;});
           const expTotal=items.reduce((a,i)=>a+i.amount,0);
-          const period={income:totalIncome,expTotal,cats};
+          // Dos cifras distintas (antes se mezclaban bajo el nombre "saldo"):
+          //  · ahorro = lo que entró menos lo que salió EN la quincena (+ nivelación)
+          //  · saldo  = el del Panel: además suma el sobrante (o déficit) recibido
+          const aj=ajusteDe(y,mi,q);
+          const ahorro=totalIncome-expTotal+aj;
+          const saldo=ahorro+(d.transferIn||0);
+          const period={income:totalIncome,expTotal,cats,ahorro};
           (q===1?q1Periods:q2Periods).push(period);
-          if(!mesPeriods[key])mesPeriods[key]={income:0,expTotal:0,cats:{}};
+          if(!mesPeriods[key])mesPeriods[key]={income:0,expTotal:0,cats:{},ahorro:0};
           mesPeriods[key].income+=totalIncome;
           mesPeriods[key].expTotal+=expTotal;
+          mesPeriods[key].ahorro+=ahorro;
           Object.entries(cats).forEach(([c,v])=>{mesPeriods[key].cats[c]=(mesPeriods[key].cats[c]||0)+v;});
-          allQTimeline.push({y,mi,q,label:`${MN_S[mi]} Q${q}`,income:totalIncome,expTotal,balance:totalIncome-expTotal});
+          allQTimeline.push({y,mi,q,label:`${MN_S[mi]} Q${q}`,income:totalIncome,expTotal,ahorro,saldo});
           if(!yoyByMonth[mi])yoyByMonth[mi]={};
           if(!yoyByMonth[mi][y])yoyByMonth[mi][y]={income:0,expTotal:0};
           yoyByMonth[mi][y].income+=totalIncome;
@@ -2961,20 +3010,20 @@ window.calcEstimacion=async function(){
       catStats[c]={avg:_mean(vals),sd:_sd(vals),freq:nz.length};
     });
     return{avgIncome:_mean(incomes),avgExp:_mean(exps),minExp:_min(exps),maxExp:_max(exps),
-           projBalance:_mean(incomes)-_mean(exps),catStats,n:periods.length};
+           avgAhorro:_mean(periods.map(p=>p.ahorro)),catStats,n:periods.length};
   }
 
   const stQ1=buildStats(q1Periods), stQ2=buildStats(q2Periods), stMes=buildStats(mesArr);
   const catsMes=Object.keys(stMes.catStats).filter(c=>stMes.catStats[c].avg>0).sort((a,b)=>stMes.catStats[b].avg-stMes.catStats[a].avg);
 
-  const block=(label,st)=>{
+  const block=(label,st,unidad)=>{
     if(!st.n)return '';
     return `<div class="stat">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <h5 style="margin:0">${label}</h5><span class="tag tag-neutral">${getConf(st.n)}</span>
       </div>
-      <div class="num" style="font-family:var(--font-heading);font-size:26px;margin-top:10px;color:${st.projBalance>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(st.projBalance)}</div>
-      <div style="font-size:11px;color:var(--color-neutral-500)">Saldo proyectado</div>
+      <div class="num" style="font-family:var(--font-heading);font-size:26px;margin-top:10px;color:${st.avgAhorro>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(st.avgAhorro)}</div>
+      <div style="font-size:11px;color:var(--color-neutral-500)">Ahorro promedio por ${unidad} (ingreso − gasto, sin sobrante)</div>
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:12.5px;color:var(--color-neutral-400)">
         <span style="display:flex;justify-content:space-between;gap:8px">Ingreso prom. <span class="num" style="color:var(--color-text)">${fmtPlain(st.avgIncome)}</span></span>
         <span style="display:flex;justify-content:space-between;gap:8px">Gasto prom. <span class="num" style="color:var(--color-text)">${fmtPlain(st.avgExp)}</span></span>
@@ -3008,10 +3057,38 @@ window.calcEstimacion=async function(){
       const dp=Math.round((last.expTotal-hist)/hist*100);
       if(Math.abs(dp)>=15)ins.push(`Tu última quincena (<strong>${last.label} ${last.y}</strong>) gastó un <strong>${Math.abs(dp)}% ${dp>0?'más':'menos'}</strong> que tu promedio histórico.`);
     }
-    const best=allQTimeline.reduce((a,b)=>b.balance>a.balance?b:a);
-    const worst=allQTimeline.reduce((a,b)=>b.balance<a.balance?b:a);
-    ins.push(`Tu mejor período fue <strong>${best.label} ${best.y}</strong> con un saldo de ${fmtPlain(best.balance)}.`);
-    if(worst.balance<0)ins.push(`Tu período más ajustado fue <strong>${worst.label} ${worst.y}</strong> con un saldo de ${fmtSigned(worst.balance)}.`);
+    // Mejor y peor por AHORRO (lo que depende de esa quincena); el saldo que
+    // se menciona es el mismo que muestra el Panel, con su sobrante
+    const best=allQTimeline.reduce((a,b)=>b.ahorro>a.ahorro?b:a);
+    const worst=allQTimeline.reduce((a,b)=>b.ahorro<a.ahorro?b:a);
+    ins.push(`Tu quincena de más ahorro fue <strong>${best.label} ${best.y}</strong>: ${fmtSigned(best.ahorro)} entre ingresos y gastos, y cerró con un saldo de ${fmtSigned(best.saldo)}.`);
+    if(worst.ahorro<0)ins.push(`Tu quincena más ajustada fue <strong>${worst.label} ${worst.y}</strong>: gastaste ${fmtPlain(worst.ahorro)} más de lo que entró${worst.saldo<0?` y cerró en déficit (${fmtSigned(worst.saldo)})`:`, pero el sobrante la cubrió y cerró con ${fmtSigned(worst.saldo)}`}.`);
+  }
+
+  // Saldo esperado: parte del saldo REAL de la quincena en curso (el del
+  // Panel, con sobrante y nivelación) y le suma el ahorro promedio del tipo
+  // de quincena que sigue. Antes la estimación ignoraba los sobrantes.
+  let esperado='';
+  if(ACTIVE){
+    const da=await getPeriodo(ACTIVE.y,ACTIVE.m,ACTIVE.q);
+    if(!da._falla&&da.income>0){
+      const saldoHoy=da.income+(da.transferIn||0)+(da.extraIncome||[]).reduce((a,i)=>a+i.amount,0)
+        -(da.items||[]).reduce((a,i)=>a+i.amount,0)+ajusteDe(ACTIVE.y,ACTIVE.m,ACTIVE.q);
+      const sig=nextQof(ACTIVE), st=sig.q===1?stQ1:stQ2;
+      if(st.n){
+        const fin=saldoHoy+st.avgIncome-st.avgExp;
+        esperado=`<section class="stat">
+          <div class="stat-lbl">Saldo esperado al cerrar ${MN[sig.m]} Q${sig.q}${sig.y!==ACTIVE.y?' '+sig.y:''}</div>
+          <div class="num" style="font-family:var(--font-heading);font-size:30px;margin-top:8px;color:${fin>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(fin)}</div>
+          <div style="font-size:12.5px;color:var(--color-neutral-400);margin-top:6px;line-height:1.5">
+            Saldo de hoy en ${MN[ACTIVE.m]} Q${ACTIVE.q} <span class="num" style="color:var(--color-text)">${fmtSigned(saldoHoy)}</span>
+            + ingreso promedio Q${sig.q} <span class="num" style="color:var(--color-text)">${fmtPlain(st.avgIncome)}</span>
+            − gasto promedio Q${sig.q} <span class="num" style="color:var(--color-text)">${fmtPlain(st.avgExp)}</span>.
+            Supone que no gastas más en ${MN[ACTIVE.m]} Q${ACTIVE.q}; para el detalle con pagos programados, mira Planeación.
+          </div>
+        </section>`;
+      }
+    }
   }
 
   // Comparativa año contra año
@@ -3040,7 +3117,8 @@ window.calcEstimacion=async function(){
   const anyData=stQ1.n||stQ2.n||stMes.n;
   body.innerHTML=anyData?`
     ${Math.min(stQ1.n,stQ2.n)<3?`<div class="banner-accent"><i class="ph ph-info" style="font-size:16px"></i>Menos de 3 quincenas con historial — las estimaciones son orientativas.</div>`:''}
-    <section class="grid3">${block('Promedio Q1',stQ1)}${block('Promedio Q2',stQ2)}${block('Mensual combinado',stMes)}</section>
+    ${esperado}
+    <section class="grid3">${block('Promedio Q1',stQ1,'quincena')}${block('Promedio Q2',stQ2,'quincena')}${block('Mensual combinado',stMes,'mes')}</section>
     ${ins.length?`<section class="sec"><h4 style="margin:0 0 12px">Insights automáticos</h4>
       <div style="display:flex;flex-direction:column;gap:8px">${ins.map(t=>`<div class="insight-line">${t}</div>`).join('')}</div></section>`:''}
     <section class="sec-flush">
@@ -3342,9 +3420,9 @@ window.fixSobrantes=function(){
       try{
         for(let mi=0;mi<12;mi++)for(const q of[1,2]) delete cache[cacheKey(y,mi,q)];
         for(const{mi,q,d} of await loadYear(y)){
-          if((!d.income||d.income===0)&&d.transferIn>0){
+          if((!d.income||d.income===0)&&d.transferIn){
             await modificarPeriodo(y,mi,q,x=>{
-              if(x.income>0||!(x.transferIn>0))return false;
+              if(x.income>0||!x.transferIn)return false;
               x.transferIn=0;x.transferLabel='';
             },{limite:false,propagar:false});
             limpiados++;
