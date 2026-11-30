@@ -174,4 +174,21 @@ function totalizar(filas, cols) {
   return t;
 }
 
+// ── Estado de un pago programado (Fase 4) ─────────────────────────────
+// Únicas funciones que pasan un pago entre "pendiente" y "pagado". Las usan
+// tanto el módulo como el Panel (al borrar o editar el gasto vinculado).
+const CAMPOS_REALES = ['montoReal', 'fechaReal', 'perReal', 'gastoId', 'pagadoEn'];
+export function aPagado(pago, { montoReal, fechaReal, perReal, gastoId }, ahora = Date.now()) {
+  return { ...pago, estado: 'pagado', montoReal, fechaReal, perReal, gastoId, pagadoEn: ahora, actualizado: ahora };
+}
+export function aPendiente(pago, ahora = Date.now()) {
+  const p = { ...pago, estado: 'pendiente', actualizado: ahora };
+  for (const k of CAMPOS_REALES) delete p[k];
+  return p;
+}
+// Descripción del gasto que se crea al pagar: concepto y, si hay, la nota
+export function descGasto(nombreConcepto, nota) {
+  return nota ? `${nombreConcepto} · ${nota}` : nombreConcepto;
+}
+
 export { PESO_ESTADO };

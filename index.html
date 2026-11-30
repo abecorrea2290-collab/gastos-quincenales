@@ -21,7 +21,7 @@
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.6.0</title>
+<title>Gastos GQ v2.7.0</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -552,6 +552,11 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 .plan-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .plan-full,.plan-nuevo-c{grid-column:1 / -1}
 .plan-pista{font-size:11.5px;color:var(--color-accent-300);margin-top:5px;line-height:1.4}
+/* Casilla "Pagado" y atajos de "Qué hacer" */
+.plan-chk{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-500);cursor:pointer;flex:none}
+.plan-chk input{width:20px;height:20px;accent-color:var(--st-activo);cursor:pointer;margin:0}
+.plan-qh-item{cursor:pointer;border-radius:4px}
+.plan-qh-item:hover{text-decoration:underline;text-underline-offset:3px}
 .plan-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--color-neutral-400);margin-top:8px;cursor:pointer}
 /* Móvil: "Qué hacer" pasa a una subfila bajo cada período (como columna
    obligaría a un scroll lateral enorme) */
@@ -920,6 +925,7 @@ const db   = getFirestore(app);
 
 // Fechas y quincenas: funciones puras, probadas en tests/quincenas.test.mjs
 import { initPlaneacion } from './js/planeacion.js';
+import { aPagado, aPendiente } from './js/planeacion-core.js';
 import { perKey, perDeKey, prevQ as prevQo, nextQ, cmpPer, hoyLocal, partirFecha,
          payDate as payDateStr, perDePago } from './js/quincenas.js';
 
@@ -1009,6 +1015,14 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='#c07b86', ST_ACTIVO='#7fae9c', ST_PROXIMO='var(--color-neutral-600)';
 
 const CHANGELOG=[
+  { ver:'2.7.0', date:'2026-11-30', changes:[
+    'Casilla "Pagado" en cada pago programado: confirmas el monto y la fecha reales y el gasto se crea solo en la quincena que corresponde, con su categoría',
+    'El gasto y el pago se guardan juntos o no se guarda ninguno: nunca queda un pago marcado sin gasto ni un gasto suelto',
+    'Desmarcar (o "Deshacer") borra el gasto vinculado y el pago vuelve a pendiente',
+    'Los gastos creados así se ven en la lista del Panel con un ícono de calendario, aparecen en la búsqueda y suman igual que cualquier gasto',
+    'Si borras o editas ese gasto desde el Panel, el pago lo sigue: vuelve a pendiente o actualiza su monto real',
+    'Toca un pendiente de "Qué hacer" para registrarlo como pagado directamente',
+  ]},
   { ver:'2.6.0', date:'2026-11-30', changes:[
     'Nuevo módulo Planeación: tabla de flujo de caja con una fila por quincena (o por mes) y una columna por concepto de pago',
     'Programa pagos con fecha, concepto, categoría, monto y nota. Cada pago cae en la quincena cuyo salario ya se recibió, igual que en el Panel (el 20 de diciembre se paga con el salario del 15)',
@@ -1332,14 +1346,31 @@ async function crearGasto(per,datos,antes){
   });
   return it;
 }
-// Devuelve el gasto eliminado (o null si ya no estaba)
+// Gastos creados con la casilla "Pagado" de Planeación llevan
+// pagoProgramadoId. Lee el pago en la transacción tx y aplica cambio(datos);
+// si devuelve un objeto, lo escribe. Siempre se llama ANTES de que
+// modificarPeriodo escriba la quincena (Firestore exige leer antes de escribir).
+const pagoRef=id=>doc(db,`${userRef()}/pagosProgramados/${id}`);
+async function txPagoVinculado(tx,item,cambio){
+  if(!item||!item.pagoProgramadoId) return;
+  const r=pagoRef(item.pagoProgramadoId), s=await tx.get(r);
+  if(!s.exists()) return;
+  const nuevo=cambio(s.data());
+  if(nuevo) tx.set(r,nuevo);
+}
+
+// Devuelve el gasto eliminado (o null si ya no estaba). Si venía de un pago
+// programado, el pago vuelve a "pendiente" en la MISMA transacción: nunca
+// queda un pago marcado como pagado sin su gasto.
 async function eliminarGasto(per,id){
   let quitado=null;
-  await modificarPeriodo(per.y,per.m,per.q,d=>{
+  await modificarPeriodo(per.y,per.m,per.q,async(d,tx)=>{
     quitado=d.items.find(i=>i.id===id)||null;
     if(!quitado) return false;
+    await txPagoVinculado(tx,quitado,p=>p.estado==='pagado'&&p.gastoId===id?aPendiente(p):null);
     d.items=d.items.filter(i=>i.id!==id);
   });
+  if(quitado&&quitado.pagoProgramadoId) window._planInvalidar?.();
   return quitado;
 }
 
@@ -2324,7 +2355,7 @@ function renderItems(items){
       <td class="num td-ref" style="padding-left:18px;color:var(--color-neutral-500);font-size:11.5px">${esc(i.ref||'—')}</td>
       <td class="num td-date" style="color:var(--color-neutral-500);font-size:12px">${esc(i.date||'-')}</td>
       <td class="td-desc">
-        <span>${esc(i.desc)}</span>
+        ${i.pagoProgramadoId?'<i class="ph ph-calendar-check" title="Pago programado en Planeación" style="color:var(--st-activo);margin-right:5px;vertical-align:-1px"></i>':''}<span>${esc(i.desc)}</span>
         ${i._q?`<span class="tag tag-neutral" style="margin-left:6px">Q${i._q}</span>`:''}
         ${i.note?`<div style="font-size:11px;color:var(--color-neutral-500);font-style:italic">${esc(i.note)}</div>`:''}
         <div class="td-meta-mob">${esc(i.date||'-')}${i.ref?' · '+esc(i.ref):''}</div>
@@ -2370,14 +2401,18 @@ window.saveEditModal=async function(){
   const ref=limpiarTexto(document.getElementById('ed-ref').value);
   const date=document.getElementById('ed-date').value;
   const note=limpiarTexto(document.getElementById('ed-note').value);
-  let existia=true;
-  const ok=await guardar(()=>modificarPeriodo(y,m,q,d=>{
+  let existia=true, vinculado=false;
+  const ok=await guardar(()=>modificarPeriodo(y,m,q,async(d,tx)=>{
     const item=d.items.find(i=>i.id===id);
     if(!item){existia=false;return false;}
+    // Si viene de un pago programado, su monto y fecha reales lo siguen
+    vinculado=!!item.pagoProgramadoId;
+    await txPagoVinculado(tx,item,p=>p.estado==='pagado'&&p.gastoId===id?{...p,montoReal:amount,fechaReal:date,actualizado:Date.now()}:null);
     item.desc=desc; item.amount=amount; item.cat=cat; item.ref=ref; item.date=date;
     if(note)item.note=note; else delete item.note;
   }));
   if(!ok)return;
+  if(vinculado) window._planInvalidar?.();
   lastCat=cat; lsSet('gq_lastCat',cat);
   closeEditModal();
   renderPanel();
@@ -2480,7 +2515,13 @@ window._delItem=async(id,q_override)=>{
   let removed=null;
   if(!await guardar(async()=>{ removed=await eliminarGasto({y,m,q},id); }))return;
   if(removed){
-    _lastUndo={y,m,q,restore:(dd)=>{ if(dd.items.some(i=>i.id===removed.id))return false; dd.items.push(removed); }};
+    // Deshacer también vuelve a marcar como pagado el pago vinculado
+    _lastUndo={y,m,q,restore:async(dd,tx)=>{
+      if(dd.items.some(i=>i.id===removed.id))return false;
+      await txPagoVinculado(tx,removed,p=>p.estado==='pendiente'
+        ?aPagado(p,{montoReal:removed.amount,fechaReal:removed.date,perReal:cacheKey(y,m,q),gastoId:removed.id}):null);
+      dd.items.push(removed);
+    }};
     toast('Movimiento eliminado',window._undoLast);
   }
   renderPanel();
@@ -2489,8 +2530,9 @@ window._delItem=async(id,q_override)=>{
 window._undoLast=async()=>{
   if(!_lastUndo)return;
   const{y,m,q,restore}=_lastUndo;
-  if(!await guardar(()=>modificarPeriodo(y,m,q,d=>restore(d))))return;
+  if(!await guardar(()=>modificarPeriodo(y,m,q,(d,tx)=>restore(d,tx))))return;
   _lastUndo=null;
+  window._planInvalidar?.();
   renderPanel();
   toast('Acción revertida');
 };
@@ -3499,7 +3541,7 @@ window.installPWA=async()=>{
 // importarlas, para usar exactamente la misma lógica de guardado
 initPlaneacion({
   db, doc, getDoc, setDoc, deleteDoc, getDocs, collection, runTransaction, serverTimestamp,
-  userRef, loadYear, modificarPeriodo, guardar, ErrorGuardado, nuevoId, limpiarTexto, evalMoney,
+  userRef, loadYear, getPeriodo, modificarPeriodo, guardar, ErrorGuardado, nuevoId, armarGasto, limpiarTexto, evalMoney,
   activa:()=>ACTIVE||getActivePeriod(), anio:()=>CY, categorias:()=>CATS,
   ajustes:()=>{const o={};for(const e of AJUSTE_LISTA) if(e.per) o[e.per]=(o[e.per]||0)+e.monto;return o;},
   esc, fmtPlain, toast, askConfirm, spinner, MN, MN_S,

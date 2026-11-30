@@ -13,8 +13,8 @@
 //  Seguridad: ningún texto del usuario va dentro de un onclick; los eventos
 //  se delegan por data-accion y todo texto pasa por esc() al pintarse.
 // ══════════════════════════════════════════════════════════════════════
-import { construirTabla } from './planeacion-core.js';
-import { perKey, perDeKey, perDePago, cmpPer, hoyLocal, payDate, partirFecha } from './quincenas.js';
+import { construirTabla, aPagado, aPendiente, descGasto } from './planeacion-core.js';
+import { perKey, perDeKey, perDePago, cmpPer, hoyLocal, payDate, partirFecha, prevQ } from './quincenas.js';
 
 let A = null;
 const E = { agrupar: 'q', conceptos: [], pagos: [], plan: [], cargado: false, tabla: null };
@@ -148,9 +148,10 @@ function vacio() {
   </div>`;
 }
 
+// Cada pendiente de "Qué hacer" es un atajo para registrarlo como pagado
 function queHacerHTML(f) {
   if (!f.queHacer.length) return f.todoPagado ? `<span class="plan-ok"><i class="ph ph-check-circle"></i> Todo pagado</span>` : '<span class="plan-nada">—</span>';
-  return f.queHacer.map(x => `<span class="${x.vencido ? 'plan-qh-venc' : ''}">${x.vencido ? '<i class="ph ph-warning"></i> ' : ''}${A.esc(x.texto)}: <span class="num">${num(x.monto)}</span></span>`).join('<span class="plan-sep"> · </span>');
+  return f.queHacer.map(x => `<span class="plan-qh-item${x.vencido ? ' plan-qh-venc' : ''}" data-accion="pagar" data-id="${A.esc(x.id)}" title="Registrar como pagado">${x.vencido ? '<i class="ph ph-warning"></i> ' : ''}${A.esc(x.texto)}: <span class="num">${num(x.monto)}</span></span>`).join('<span class="plan-sep"> · </span>');
 }
 
 function celdaHTML(f, c) {
@@ -233,6 +234,7 @@ async function alClic(ev) {
   else if (a === 'conceptos') dialogoConceptos();
   else if (a === 'conceptos-sugeridos') await crearSugeridos();
   else if (a === 'celda') dialogoCelda(el.dataset.per, el.dataset.c);
+  else if (a === 'pagar') dialogoPagar(el.dataset.id);
   else if (a === 'ingreso') dialogoIngresosPer(el.dataset.per);
   else if (a === 'ir') { const p = perDeKey(el.dataset.per); A.irAQuincena(p.y, p.m, p.q); }
 }
@@ -263,10 +265,14 @@ function dialogoCelda(perK, cid) {
   const fila = p => {
     const pagado = p.estado === 'pagado';
     const venc = !pagado && p.fecha < hoy;
+    // Casilla "Pagado" (los presupuestos no se pagan: se comparan con el gasto real)
+    const casilla = c.tipo === 'presupuesto' ? '' :
+      `<label class="plan-chk" title="${pagado ? 'Desmarcar (borra el gasto vinculado)' : 'Registrar como pagado'}"><input type="checkbox" data-accion="pagado" data-id="${A.esc(p.id)}"${pagado ? ' checked' : ''}><span>Pagado</span></label>`;
     return `<div class="plan-pago${venc ? ' plan-pago-venc' : ''}">
+      ${casilla}
       <div class="plan-pago-txt">
         <div>${fechaCorta(p.fecha)} · ${A.esc(p.nota || c.nombre)}</div>
-        <div class="plan-pago-sub">${pagado ? `<i class="ph ph-check-circle" style="color:var(--st-activo)"></i> Pagado ${p.fechaReal ? fechaCorta(p.fechaReal) : ''}` : venc ? '<i class="ph ph-warning"></i> Vencido' : 'Pendiente'}${p.cat ? ' · ' + A.esc(p.cat) : ''}</div>
+        <div class="plan-pago-sub">${pagado ? `<i class="ph ph-check-circle" style="color:var(--st-activo)"></i> Pagado ${p.fechaReal ? fechaCorta(p.fechaReal) : ''}${p.perReal && p.perReal !== p.per ? ` · gasto en ${nomPer(p.perReal)}` : ''}${p.montoReal != null && p.montoReal !== p.monto ? ` · programado ${num(p.monto)}` : ''}` : venc ? '<i class="ph ph-warning"></i> Vencido' : 'Pendiente'}${p.cat ? ' · ' + A.esc(p.cat) : ''}</div>
       </div>
       <span class="num">${num(pagado ? (p.montoReal ?? p.monto) : p.monto)}</span>
       ${pagado ? '' : `<button class="btn btn-icon btn-ghost" data-accion="editar" data-id="${A.esc(p.id)}" title="Editar"><i class="ph ph-pencil-simple"></i></button>
@@ -286,12 +292,134 @@ function dialogoCelda(perK, cid) {
     el.addEventListener('click', async ev => {
       const b = ev.target.closest('[data-accion]'); if (!b) return;
       const a = b.dataset.accion;
-      if (a === 'cerrar') cerrar();
+      if (a === 'pagado') {
+        // La casilla no cambia sola: refleja lo guardado cuando termina la operación
+        ev.preventDefault();
+        const p = E.pagos.find(x => x.id === b.dataset.id);
+        if (p && p.estado === 'pagado') desmarcar(p.id); else dialogoPagar(b.dataset.id);
+      }
+      else if (a === 'cerrar') cerrar();
       else if (a === 'agregar') dialogoPago(null, { conceptoId: cid, fecha: payDate(perDeKey(destino)) });
       else if (a === 'editar') dialogoPago(E.pagos.find(p => p.id === b.dataset.id));
       else if (a === 'borrar') borrarPago(b.dataset.id);
     });
   });
+}
+
+// ── Casilla "Pagado" (Fase 4) ─────────────────────────────────────────
+// Quincena donde queda el gasto real: la de la regla del salario, pero si
+// esa quincena todavía no tiene salario registrado, la anterior que sí lo
+// tenga. Es lo mismo que hace el Panel: sigue en la quincena anterior hasta
+// que se registra el pago.
+async function perParaGasto(fecha) {
+  let p = perDePago(fecha);
+  for (let i = 0; i < 2; i++) {
+    const d = await A.getPeriodo(p.y, p.m, p.q);
+    if (d._falla) throw new A.ErrorGuardado('lectura');
+    if (d.income > 0) return p;
+    p = prevQ(p);
+  }
+  return perDePago(fecha);
+}
+
+const refPago = id => A.doc(A.db, `${rutaPagos()}/${id}`);
+
+function dialogoPagar(id) {
+  const p = E.pagos.find(x => x.id === id);
+  if (!p) return;
+  if (p.estado === 'pagado') { desmarcar(id); return; }
+  const c = concepto(p.conceptoId), hoy = hoyLocal();
+  abrir(`<div class="dialog-title">Registrar pago</div>
+    <p class="dialog-body" style="margin:0"><strong>${A.esc(c ? c.nombre : 'Pago')}</strong>${p.nota ? ' · ' + A.esc(p.nota) : ''}<br>
+      <span style="font-size:12.5px;color:var(--color-neutral-400)">Programado para el ${fechaCorta(p.fecha)} por <span class="num">${A.fmtPlain(p.monto)}</span></span></p>
+    <div class="plan-form">
+      <div class="field"><label>Monto real (COP)</label><input class="input num" type="text" inputmode="text" id="pg-monto" value="${A.esc(num(p.monto))}" oninput="onMoneyInput(this)"><div class="sum-preview"></div></div>
+      <div class="field"><label>Fecha real</label><input class="input num" type="date" id="pg-fecha" value="${hoy}" max="${hoy}"></div>
+      <div class="field plan-full"><label>Categoría del gasto</label><select class="input" id="pg-cat">${opcionesCats(p.cat || c?.cat)}</select></div>
+      <div class="plan-pista plan-full" id="pg-dest"></div>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" data-accion="cerrar">Cancelar</button>
+      <button class="btn btn-primary" data-accion="pagar"><i class="ph ph-check"></i> Registrar pago</button>
+    </div>`, el => {
+    const fe = el.querySelector('#pg-fecha'), dest = el.querySelector('#pg-dest');
+    let turno = 0;
+    const pintar = async () => {
+      const f = fe.value, t = ++turno;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) { dest.textContent = 'Elige la fecha en que pagaste'; return; }
+      if (f > hoy) { dest.textContent = 'La fecha real no puede ser futura'; return; }
+      try {
+        const per = await perParaGasto(f);
+        if (t === turno) dest.innerHTML = `El gasto se registrará en <strong>${A.MN[per.m]} Q${per.q}${per.y !== partirFecha(f).y ? ' ' + per.y : ''}</strong> y aparecerá en su lista de movimientos`;
+      } catch (e) { dest.textContent = 'Sin conexión: no se puede registrar ahora'; }
+    };
+    fe.addEventListener('input', pintar); pintar();
+    el.addEventListener('click', async ev => {
+      const b = ev.target.closest('[data-accion]'); if (!b) return;
+      if (b.dataset.accion === 'cerrar') { cerrar(); return; }
+      if (b.dataset.accion !== 'pagar') return;
+      const f = fe.value, monto = A.evalMoney(val(el, '#pg-monto')), cat = val(el, '#pg-cat');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || f > hoy) { A.toast('La fecha real es obligatoria y no puede ser futura'); return; }
+      if (!(monto > 0) || monto > MAX) { A.toast('Ingresa un monto entre $ 1 y $ 100.000.000'); return; }
+      b.disabled = true;
+      let per = null, motivo = '';
+      // UNA transacción: lee el pago y la quincena, crea el gasto (misma
+      // función que el formulario del Panel) y marca el pago. O se guardan
+      // los dos o ninguno.
+      const ok = await A.guardar(async () => {
+        per = await perParaGasto(f);
+        await A.modificarPeriodo(per.y, per.m, per.q, async (d, tx) => {
+          const s = await tx.get(refPago(id));
+          if (!s.exists()) { motivo = 'Ese pago ya no existe'; return false; }
+          const actual = s.data();
+          if (actual.estado === 'pagado') { motivo = 'Ese pago ya estaba registrado como pagado'; return false; }
+          const gasto = A.armarGasto({ fecha: f, desc: descGasto(c ? c.nombre : 'Pago programado', actual.nota), monto, cat, pagoProgramadoId: id });
+          tx.set(refPago(id), aPagado(actual, { montoReal: monto, fechaReal: f, perReal: perKey(per), gastoId: gasto.id }));
+          d.items.push(gasto);
+        });
+      });
+      b.disabled = false;
+      if (!ok) return;
+      cerrar();
+      E.cargado = false;                       // releer los pagos tal como quedaron
+      await renderPlan();
+      if (motivo) { A.toast(motivo); return; }
+      A.toast(`Pagado · gasto registrado en ${A.MN[per.m]} Q${per.q}`, () => desmarcar(id, true));
+    });
+  });
+}
+
+// Desmarcar: borra el gasto vinculado y el pago vuelve a pendiente, en la
+// misma transacción. `directo` = desde "Deshacer", sin confirmar.
+function desmarcar(id, directo) {
+  const p = E.pagos.find(x => x.id === id);
+  if (!p || p.estado !== 'pagado') return;
+  const per = perDeKey(p.perReal);
+  const ejecutar = async () => {
+    let motivo = '';
+    const ok = await A.guardar(() => A.modificarPeriodo(per.y, per.m, per.q, async (d, tx) => {
+      const s = await tx.get(refPago(id));
+      if (!s.exists()) { motivo = 'Ese pago ya no existe'; return false; }
+      const actual = s.data();
+      if (actual.estado !== 'pagado') { motivo = 'Ese pago ya estaba pendiente'; return false; }
+      // Si el gasto se movió a otra quincena (cambio desde otro dispositivo),
+      // no se toca nada: se relee y el usuario lo vuelve a intentar
+      if (actual.perReal !== perKey(per)) { motivo = 'El pago cambió en otro dispositivo; vuelve a intentarlo'; return false; }
+      tx.set(refPago(id), aPendiente(actual));
+      d.items = d.items.filter(i => i.id !== actual.gastoId);   // si ya no estaba, el pago igual queda pendiente
+    }));
+    if (!ok) return;
+    cerrar();
+    E.cargado = false;
+    await renderPlan();
+    A.toast(motivo || `Pago desmarcado · se quitó el gasto de ${A.MN[per.m]} Q${per.q}`);
+  };
+  if (directo) { ejecutar(); return; }
+  cerrar();
+  const c = concepto(p.conceptoId);
+  A.askConfirm('Desmarcar pago',
+    `Se eliminará el gasto de ${A.fmtPlain(p.montoReal ?? p.monto)} (${c ? c.nombre : 'pago'}) registrado en ${A.MN[per.m]} Q${per.q} y el pago volverá a quedar pendiente.`,
+    'Desmarcar', ejecutar, false);
 }
 
 function borrarPago(id) {

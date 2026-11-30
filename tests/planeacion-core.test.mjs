@@ -2,7 +2,7 @@
 // Caso del diseño (§10): Ene Q1 y Ene Q2 de 2027 con datos reales, Feb futuro.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { construirTabla, columnasVisibles } from '../js/planeacion-core.js';
+import { construirTabla, columnasVisibles, aPagado, aPendiente, descGasto } from '../js/planeacion-core.js';
 import { perDeKey } from '../js/quincenas.js';
 
 const P = perDeKey;
@@ -111,4 +111,27 @@ test('vista mensual: suma la quincena y toma los saldos de Q2', () => {
   assert.equal(ene.celdas.c5942.estado, 'parcial');           // pagado + pendiente
   assert.equal(ene.celdas.fondo.estado, 'vencido');
   assert.equal(M.totales.totalPagos, T.totales.totalPagos);
+});
+
+test('estado de un pago: pagado y de vuelta a pendiente sin dejar restos', () => {
+  const p = { fecha: '2027-01-20', per: '2027_0_1', conceptoId: 'fondo', monto: 200000, nota: 'x', estado: 'pendiente', creado: 1 };
+  const pagado = aPagado(p, { montoReal: 210000, fechaReal: '2027-01-21', perReal: '2027_0_1', gastoId: 77 }, 5);
+  assert.deepEqual([pagado.estado, pagado.montoReal, pagado.gastoId, pagado.pagadoEn], ['pagado', 210000, 77, 5]);
+  const vuelta = aPendiente(pagado, 9);
+  assert.deepEqual(vuelta, { ...p, actualizado: 9 });
+  assert.equal(descGasto('Fondo', ''), 'Fondo');
+  assert.equal(descGasto('Fondo', 'Ahorrar'), 'Fondo · Ahorrar');
+});
+
+test('un pago pagado deja de ser pendiente: el proyectado no lo descuenta dos veces', () => {
+  // Pagar p4 (850.000) crea un gasto en Ene Q2: baja el disponible y el
+  // proyectado queda igual
+  const pagos2 = pagos.map(p => p.id === 'p4' ? aPagado(p, { montoReal: 850000, fechaReal: '2027-01-25', perReal: '2027_0_2', gastoId: 9 }) : p);
+  const per2 = { ...periodos, '2027_0_2': { ...periodos['2027_0_2'], items: [...periodos['2027_0_2'].items, { id: 9, amount: 850000, pagoProgramadoId: 'p4' }] } };
+  const T2 = construirTabla({ ...base, periodos: per2, pagos: pagos2 });
+  const f2 = T2.filas.find(f => f.per === '2027_0_2');
+  assert.equal(f2.disponible, 7650000 - 850000);
+  assert.equal(f2.proyectado, 5400000);
+  assert.equal(f2.celdas.c5942.estado, 'pagado');
+  assert.equal(f2.celdas.vida.monto, 300000);                 // el gasto programado no cuenta como gasto de vida
 });
