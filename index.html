@@ -21,7 +21,7 @@
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.10.0</title>
+<title>Gastos GQ v2.10.1</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -507,7 +507,9 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 .plan-scroll{overflow:auto;max-height:calc(100vh - 250px);max-height:calc(100dvh - 250px)}
 .plan-tbl{border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%}
 .plan-tbl th,.plan-tbl td{padding:9px 12px;white-space:nowrap;text-align:left;border-bottom:1px solid color-mix(in srgb, var(--color-text) 7%, transparent)}
-.plan-tbl .num{text-align:right;font-variant-numeric:tabular-nums}
+/* Cifras centradas en su columna: en pantallas anchas el título y el monto
+   quedaban en extremos distintos y no se leían juntos */
+.plan-tbl .num{text-align:center;font-variant-numeric:tabular-nums}
 /* Los nombres de concepto parten en dos líneas en vez de cortarse */
 .plan-tbl thead th{position:sticky;top:0;z-index:2;background:var(--color-surface);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-400);font-weight:500;white-space:normal;min-width:92px;max-width:130px;line-height:1.3;vertical-align:bottom;border-bottom-color:var(--color-divider)}
 .plan-tbl thead .plan-per{min-width:0}
@@ -1038,6 +1040,12 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='#c07b86', ST_ACTIVO='#7fae9c', ST_PROXIMO='var(--color-neutral-600)';
 
 const CHANGELOG=[
+  { ver:'2.10.1', date:'2026-11-30', changes:[
+    'Cada quincena arrastra el saldo de la anterior aunque no tenga salario registrado: si dejaste de registrar unos meses, el sobrante ya no se pierde en el hueco. Solo las quincenas futuras esperan a que llegue su salario',
+    'Resumen anual: la tabla por mes muestra "Viene de antes", ingresos, gastos y "Saldo al cierre" (lo que viene + ingresos − gastos), y aparte el ahorro del mes. Un ahorro negativo ya no se pinta como si el saldo fuera negativo',
+    'Planeación: los montos quedan centrados bajo su columna, también en pantallas anchas',
+    'Los saldos se recalculan una vez al abrir la app con la nueva regla',
+  ]},
   { ver:'2.10.0', date:'2026-11-30', changes:[
     'El déficit también pasa a la siguiente quincena: si una quincena cierra en negativo, la siguiente lo descuenta (antes ese faltante desaparecía y el Panel mostraba más saldo del real). Aviso en rojo en la quincena que lo recibe',
     'Panel, Resumen anual y Planeación ahora dan el mismo saldo de cierre. Los saldos se recalculan una vez al abrir la app',
@@ -1422,15 +1430,20 @@ async function eliminarGasto(per,id){
 // y cualquier gasto que se agregara o editara después en la quincena anterior
 // dejaba el sobrante desfasado — y el error se arrastraba a las siguientes.
 function etiquetaSobrante(p,y,monto=1){return `${monto<0?'Déficit':'Sobrante'} ${MN[p.m]} Q${p.q}${p.y!==y?' '+p.y:''}`;}
+// Una quincena pasada o en curso (hasta la activa) recibe y pasa su saldo
+// aunque no tenga salario registrado: así un hueco en el historial (meses sin
+// registrar) no corta la cadena. Las futuras sin salario no reciben nada.
+function yaEmpezo(y,m,q){ return cmpPer({y,m,q},ACTIVE||getActivePeriod())<=0; }
 async function sincronizarSobrante(y,m,q){
   const actual=await getPeriodo(y,m,q);
-  if(actual._falla||!actual.income||actual.income<=0) return false;   // sin ingreso no recibe sobrante
+  if(actual._falla) return false;
+  if(!(actual.income>0)&&!yaEmpezo(y,m,q)) return false;            // futura sin salario: aún no recibe
   const pb=await prevBalance(y,m,q);
   if(pb===null) return false;                                          // no se pudo leer la anterior
   const label=pb!==0?etiquetaSobrante(prevQ(y,m,q),y,pb):'';
   if((actual.transferIn||0)===pb&&(actual.transferLabel||'')===label) return false;
   await modificarPeriodo(y,m,q,d=>{
-    if(!d.income||d.income<=0) return false;
+    if(!(d.income>0)&&!yaEmpezo(y,m,q)) return false;
     if((d.transferIn||0)===pb&&(d.transferLabel||'')===label) return false;
     d.transferIn=pb; d.transferLabel=label;
   },{limite:false,propagar:false});
@@ -1650,10 +1663,10 @@ async function initApp(){
   // Los sobrantes guardados antes podían haber quedado congelados con un valor
   // viejo (v2.4.0), sin la nivelación (v2.4.1) o con el déficit borrado
   // (antes de v2.10.0). Se recalculan una vez por dispositivo.
-  if(lsGet('gq_resync_2100')!=='1'){
+  if(lsGet('gq_resync_2101')!=='1'){
     setTimeout(async()=>{
       const n=await recalcularSobrantes();
-      lsSet('gq_resync_2100','1');
+      lsSet('gq_resync_2101','1');
       if(n>0){ toast(`${n} quincena${n!==1?'s':''} ajustada${n!==1?'s':''} al cierre real (incluye déficits)`); renderPanel(); }
     },3500);
   }
@@ -1665,7 +1678,7 @@ async function limpiarSobrantesHuerfanos(y){
   try{
     const periodos=await loadYear(y);
     for(const{mi,q,d} of periodos){
-      if((!d.income||d.income===0) && d.transferIn){
+      if((!d.income||d.income===0) && d.transferIn && !yaEmpezo(y,mi,q)){
         await modificarPeriodo(y,mi,q,x=>{
           if(x.income>0||!x.transferIn)return false;
           x.transferIn=0; x.transferLabel='';
@@ -1719,8 +1732,10 @@ async function prevBalance(y,m,q){
   const p=prevQ(y,m,q);
   const d=await getPeriodo(p.y,p.m,p.q);
   if(d._falla) return null;
-  if(!d.income || d.income===0) return 0;
-  const tIn=d.income+d.transferIn+(d.extraIncome||[]).reduce((a,i)=>a+i.amount,0);
+  // Sin salario: si ya empezó, su saldo es lo que recibió ± lo que se movió en
+  // ella; si es futura, no hay nada que pasar
+  if(!(d.income>0) && !yaEmpezo(p.y,p.m,p.q)) return 0;
+  const tIn=(d.income||0)+(d.transferIn||0)+(d.extraIncome||[]).reduce((a,i)=>a+i.amount,0);
   // v2.10.0: también pasa el DÉFICIT. Antes había piso en 0 y la plata que
   // faltó en una quincena desaparecía: el Panel mostraba más saldo del real y
   // no cuadraba con el Resumen anual ni con Planeación.
@@ -2664,13 +2679,18 @@ window.renderDash=async function(){
   // (incluye el sobrante o déficit que venía del año anterior)
   const cierreDe=(d,mi,q)=>(d.income||0)+(d.transferIn||0)+(d.extraIncome||[]).reduce((a,i)=>a+i.amount,0)
     -(d.items||[]).reduce((a,i)=>a+i.amount,0)+ajusteDe(y,mi,q);
-  const conSalario=results.filter(({d})=>d.income>0);
-  const ultima=conSalario[conSalario.length-1];
+  // Quincenas que ya empezaron (hasta la activa): todas llevan saldo, tengan o
+  // no salario registrado, así un mes sin registrar no corta la cadena
+  const empezadas=results.filter(({mi,q})=>yaEmpezo(y,mi,q));
+  const ultima=empezadas[empezadas.length-1];
   const cierreAnio=ultima?cierreDe(ultima.d,ultima.mi,ultima.q):null;
   const ene=results.find(({mi,q})=>mi===0&&q===1);
-  const deAntes=ene&&ene.d.income>0?(ene.d.transferIn||0):0;
-  const cierreMes=new Array(12).fill(null);
-  for(const{mi,q,d} of conSalario) cierreMes[mi]=cierreDe(d,mi,q);   // queda el de la última quincena con salario del mes
+  const deAntes=ene&&yaEmpezo(y,0,1)?(ene.d.transferIn||0):0;
+  const cierreMes=new Array(12).fill(null), vieneMes=new Array(12).fill(null);
+  for(const{mi,q,d} of empezadas){
+    if(vieneMes[mi]===null) vieneMes[mi]=d.transferIn||0;   // lo que trae la primera quincena del mes
+    cierreMes[mi]=cierreDe(d,mi,q);                          // queda el de la última quincena del mes
+  }
 
   const catRows=Object.entries(catTotals).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   const maxCat=catRows.length?catRows[0][1]:1;
@@ -2679,8 +2699,8 @@ window.renderDash=async function(){
     <section class="grid4">
       <div class="stat"><div class="stat-lbl">Total ingresos</div><div class="stat-val num" style="color:var(--color-accent)">${fmtPlain(totalIn)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">Salarios e ingresos adicionales</div></div>
       <div class="stat"><div class="stat-lbl">Total gastos</div><div class="stat-val num">${fmtPlain(totalOut)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">${totalItems} movimientos</div></div>
-      <div class="stat"><div class="stat-lbl">Ahorro del año</div><div class="stat-val num" style="color:${bal>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(bal)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">Ingresos − gastos ± nivelación${bal<0?' · gastaste más de lo que entró':''}</div></div>
-      <div class="stat"><div class="stat-lbl">Saldo al cierre</div><div class="stat-val num" style="color:${cierreAnio===null?'inherit':cierreAnio>=0?'var(--color-accent)':'var(--st-cerrado)'}">${cierreAnio===null?'—':fmtSigned(cierreAnio)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">${ultima?`Saldo del Panel en ${MN_S[ultima.mi]} Q${ultima.q}`:'Sin quincenas con salario'}${deAntes?` · incluye ${fmtSigned(deAntes)} ${deAntes>0?'que sobraron':'de déficit'} de ${y-1}`:''}</div></div>
+      <div class="stat"><div class="stat-lbl">Ahorro del año</div><div class="stat-val num" style="color:${bal>=0?'var(--color-accent)':'#c79a6a'}">${fmtSigned(bal)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">Ingresos − gastos ± nivelación${bal<0?' · usaste parte de lo que venía de antes':''}</div></div>
+      <div class="stat"><div class="stat-lbl">Saldo al cierre</div><div class="stat-val num" style="color:${cierreAnio===null?'inherit':cierreAnio>=0?'var(--color-accent)':'var(--st-cerrado)'}">${cierreAnio===null?'—':fmtSigned(cierreAnio)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">${ultima?`Saldo del Panel en ${MN_S[ultima.mi]} Q${ultima.q}`:'El año aún no empieza'}${deAntes?` · incluye ${fmtSigned(deAntes)} ${deAntes>0?'que sobraron':'de déficit'} de ${y-1}`:''}</div></div>
     </section>
 
     <section class="sec">
@@ -2697,16 +2717,17 @@ window.renderDash=async function(){
     <section class="sec-flush">
       <div style="padding:16px 18px 6px"><h4 style="margin:0">Resumen por mes</h4></div>
       <div style="overflow-x:auto"><table class="table">
-        <thead><tr><th style="padding-left:18px">Mes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Ahorro</th><th style="text-align:right">Saldo al cierre</th><th style="text-align:right;padding-right:18px">% Uso</th></tr></thead>
+        <thead><tr><th style="padding-left:18px">Mes</th><th style="text-align:right" title="Sobrante (o déficit) que trae la primera quincena del mes">Viene de antes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Saldo al cierre</th><th style="text-align:right" title="Ingresos − gastos del mes, sin lo que venía de antes">Ahorro del mes</th><th style="text-align:right;padding-right:18px">% Uso</th></tr></thead>
         <tbody>${MN.map((name,mi)=>{
           const b=monthIn[mi]-monthOut[mi]+ajMes[mi];
           const p=monthIn[mi]>0?Math.round(monthOut[mi]/monthIn[mi]*100):0;
           return `<tr>
             <td style="padding-left:18px">${name}</td>
+            <td class="num" style="text-align:right;color:var(--color-neutral-400)">${vieneMes[mi]===null?'—':fmtSigned(vieneMes[mi])}</td>
             <td class="num" style="text-align:right;color:var(--color-accent-300)">${fmtPlain(monthIn[mi])}</td>
             <td class="num" style="text-align:right;color:var(--color-neutral-300)">${fmtPlain(monthOut[mi])}</td>
-            <td class="num" style="text-align:right;color:${b>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(b)}</td>
-            <td class="num" style="text-align:right;color:${cierreMes[mi]===null?'var(--color-neutral-600)':cierreMes[mi]>=0?'var(--color-text)':'var(--st-cerrado)'}">${cierreMes[mi]===null?'—':fmtSigned(cierreMes[mi])}</td>
+            <td class="num" style="text-align:right;font-weight:600;color:${cierreMes[mi]===null?'var(--color-neutral-600)':cierreMes[mi]>=0?'var(--color-text)':'var(--st-cerrado)'}">${cierreMes[mi]===null?'—':fmtSigned(cierreMes[mi])}</td>
+            <td class="num" style="text-align:right;color:var(--color-neutral-500)">${fmtSigned(b)}</td>
             <td class="num" style="text-align:right;padding-right:18px;color:var(--color-neutral-500)">${p}%</td>
           </tr>`;
         }).join('')}</tbody>
@@ -3305,7 +3326,7 @@ window.renderConfigPanel=async function(){
     {t:'Limpiar quincena actual',d:`Borra ingresos y movimientos de ${MN[CP.m]} Q${CP.q}.`,b:'Limpiar',f:'cleanPeriod'},
     {t:`Limpiar todo el año ${CY}`,d:'Borra los 24 períodos del año seleccionado.',b:'Limpiar año',f:'cleanYear'},
     {t:'Recalcular sobrantes',d:'Iguala cada sobrante al saldo de cierre real de la quincena anterior, en todo el historial.',b:'Recalcular',f:'resyncSobrantes'},
-    {t:'Corregir sobrantes huérfanos',d:'Elimina transferencias en quincenas sin ingreso registrado.',b:'Corregir',f:'fixSobrantes'},
+    {t:'Corregir sobrantes huérfanos',d:'Elimina sobrantes que quedaron en quincenas futuras sin ingreso registrado.',b:'Corregir',f:'fixSobrantes'},
     {t:'Limpiar TODO',d:'Borra todos tus períodos en todos los años.',b:'Borrar todo',f:'cleanAll',danger:true},
   ].map(a=>`<div class="action-row">
       <div style="min-width:0">
@@ -3413,14 +3434,14 @@ window.resyncSobrantes=async function(){
   renderPanel();
 };
 window.fixSobrantes=function(){
-  askConfirm('Corregir sobrantes huérfanos','Elimina transferencias en quincenas sin ingreso registrado, en todos los años.','Corregir',async()=>{
+  askConfirm('Corregir sobrantes huérfanos','Elimina sobrantes que quedaron en quincenas futuras sin ingreso registrado, en todos los años. Las quincenas ya pasadas conservan su saldo aunque no tengan salario.','Corregir',async()=>{
     let limpiados=0;
     const yearActual=Math.max(new Date().getFullYear(),MIN_YEAR);
     for(let y=MIN_YEAR;y<=yearActual;y++){
       try{
         for(let mi=0;mi<12;mi++)for(const q of[1,2]) delete cache[cacheKey(y,mi,q)];
         for(const{mi,q,d} of await loadYear(y)){
-          if((!d.income||d.income===0)&&d.transferIn){
+          if((!d.income||d.income===0)&&d.transferIn&&!yaEmpezo(y,mi,q)){
             await modificarPeriodo(y,mi,q,x=>{
               if(x.income>0||!x.transferIn)return false;
               x.transferIn=0;x.transferLabel='';
