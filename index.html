@@ -21,7 +21,7 @@
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.8.0</title>
+<title>Gastos GQ v2.9.0</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -569,6 +569,10 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 .plan-alerta{width:100%;border:0;font:inherit;text-align:left;cursor:pointer;background:color-mix(in srgb, var(--st-cerrado) 14%, var(--color-surface));color:var(--color-neutral-100);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--st-cerrado) 50%, transparent)}
 .plan-alerta .ph-warning{color:var(--st-cerrado)}
 .plan-alerta-ir{margin-left:auto;display:inline-flex;align-items:center;gap:5px;color:var(--color-accent-200);white-space:nowrap}
+/* Series de pagos (Fase 6) */
+.plan-serie{font-size:10px;padding:1px 7px;gap:3px;vertical-align:1px}
+.plan-seg-full{display:flex;width:100%}
+.plan-seg-full .seg-opt{flex:1;justify-content:center;text-align:center}
 /* Casilla "Pagado" y atajos de "Qué hacer" */
 .plan-chk{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-500);cursor:pointer;flex:none}
 .plan-chk input{width:20px;height:20px;accent-color:var(--st-activo);cursor:pointer;margin:0}
@@ -1032,6 +1036,12 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='#c07b86', ST_ACTIVO='#7fae9c', ST_PROXIMO='var(--color-neutral-600)';
 
 const CHANGELOG=[
+  { ver:'2.9.0', date:'2026-11-30', changes:[
+    'Pagos repetidos: al programar un pago puedes repetirlo cada quincena o cada mes (de 2 a 60 veces), con vista previa de las fechas',
+    'Las fechas respetan los fines de mes: una cuota del 31 cae el 28 de febrero y vuelve al 31 en marzo',
+    'Cada repetición es un pago normal (se paga, edita o borra por separado) y muestra su número, p. ej. 3/12',
+    'Editar o borrar "solo este" o "este y los siguientes"; si cambias la fecha, las siguientes se recalculan. Los pagos ya pagados nunca se tocan',
+  ]},
   { ver:'2.8.0', date:'2026-11-30', changes:[
     '¿Alcanza el plan? Arriba de la tabla de Planeación: si el plan alcanza todo el año o en qué quincena empieza a faltar plata y cuánto',
     'Proyectado al cierre del año, pagos vencidos sin registrar y lo que hay que pagar en los próximos 15 días, con acceso directo a "Pagar"',
@@ -3566,7 +3576,7 @@ window.installPWA=async()=>{
 // Módulo de planeación: recibe Firestore y las funciones de la app en vez de
 // importarlas, para usar exactamente la misma lógica de guardado
 initPlaneacion({
-  db, doc, getDoc, setDoc, deleteDoc, getDocs, collection, runTransaction, serverTimestamp,
+  db, doc, getDoc, setDoc, deleteDoc, getDocs, collection, runTransaction, writeBatch, serverTimestamp,
   userRef, loadYear, getPeriodo, modificarPeriodo, guardar, ErrorGuardado, nuevoId, armarGasto, limpiarTexto, evalMoney,
   activa:()=>ACTIVE||getActivePeriod(), anio:()=>CY, categorias:()=>CATS,
   ajustes:()=>{const o={};for(const e of AJUSTE_LISTA) if(e.per) o[e.per]=(o[e.per]||0)+e.monto;return o;},

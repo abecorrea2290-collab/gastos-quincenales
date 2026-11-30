@@ -1,36 +1,36 @@
-# 💰 Control de Gastos Quincenales
+# 💰 Control de Gastos Quincenales (Gastos GQ)
 
-> App web personal para controlar ingresos y gastos por quincena, con sincronización en tiempo real usando Firebase y acceso desde cualquier dispositivo.
+> App web personal (PWA) para controlar ingresos y gastos por quincena y planear los pagos del año, con sincronización en la nube y acceso desde cualquier dispositivo.
 
 [![Firebase](https://img.shields.io/badge/Firebase-Firestore-orange?logo=firebase)](https://firebase.google.com)
-[![GitHub Pages](https://img.shields.io/badge/Hosting-GitHub%20Pages-black?logo=github)](https://pages.github.com)
+[![Vercel](https://img.shields.io/badge/Hosting-Vercel-black?logo=vercel)](https://vercel.com)
 [![Colombia](https://img.shields.io/badge/Moneda-COP%20%24-yellow)](https://es.wikipedia.org/wiki/Peso_colombiano)
-[![Licencia](https://img.shields.io/badge/Uso-Personal-green)](#)
 
 ---
 
 ## ✨ Características
 
-- 📅 **24 quincenas por año** — Q1 (1–15) y Q2 (16–fin de mes) por cada mes
-- 📆 **Fechas de pago inteligentes** — ajusta automáticamente si el día cae en fin de semana o festivo colombiano
-- 💸 **Saldo encadenado** — el sobrante de cada quincena pasa automáticamente a la siguiente
-- 🔁 **Gastos recurrentes** — guarda pagos fijos y selecciona cuáles aplicar en cada quincena
-- 📊 **Gráficos** — distribución por categoría y evolución anual
-- 💵 **Formato COP** — valores en pesos colombianos con separador de miles
-- ☁️ **Sincronización Firebase** — los datos se guardan en la nube en tiempo real
-- 🔐 **Login con Google** — acceso seguro, solo tú ves tus datos
-- 📤 **Exportar Excel** — respaldo en `.xlsx` en cualquier momento
-- 🌙 **Modo oscuro** — se adapta automáticamente al sistema
+- 📅 **24 quincenas por año.** La quincena activa avanza cuando registras el salario, no por calendario.
+- 📆 **Fechas de pago reales.** Día 15 y día 30 (o el último del mes), corridos al hábil anterior. Los festivos de Colombia se calculan para cada año (Pascua + Ley Emiliani).
+- 💸 **Sobrante encadenado.** El saldo de cierre de cada quincena pasa a la siguiente y se recalcula solo si cambias algo atrás. La nivelación bancaria viaja con él.
+- 🗓️ **Planeación (flujo de caja).** Tabla con una fila por quincena o por mes y una columna por concepto. Incluye:
+  - "Qué hacer este período", ingreso, total de pagos, saldo **disponible** (igual al del Panel) y **proyectado**, y fila de totales.
+  - Pagos programados con fecha, concepto, categoría y nota, que se pueden repetir cada quincena o cada mes.
+  - Casilla **Pagado**: crea el gasto real en la quincena correcta, en una sola operación con el pago.
+  - Tarjeta **¿Alcanza el plan?**: dice en qué quincena falta plata, cuál será el saldo al cierre del año, qué está vencido y qué hay que pagar en los próximos 15 días.
+- 📊 **Resumen anual, estimación y préstamos**, con abonos a capital.
+- 🔎 **Búsqueda** en todo el historial, favoritos y límites por categoría.
+- ➕ **Montos con sumas.** Escribir "15.000+8.500" registra 23.500.
+- 📤 **Exportar CSV** compatible con Excel en español.
+- 📱 **PWA instalable**, con diseño para celular y escritorio.
 
 ---
 
 ## 🚀 Acceso
 
-La app está disponible en:
+**🔗 [https://gastos-quincenales.vercel.app](https://gastos-quincenales.vercel.app)**
 
-**🔗 [https://abecorrea2290-collab.github.io/gastos-quincenales](https://abecorrea2290-collab.github.io/gastos-quincenales)**
-
-Inicia sesión con tu cuenta de Google. Los datos se sincronizan automáticamente en todos tus dispositivos.
+Inicia sesión con tu cuenta de Google. Los datos se sincronizan en todos tus dispositivos. La app necesita conexión: no funciona sin internet.
 
 ---
 
@@ -38,67 +38,62 @@ Inicia sesión con tu cuenta de Google. Los datos se sincronizan automáticament
 
 | Tecnología | Uso |
 |---|---|
-| HTML / CSS / JavaScript | App completa en un solo archivo |
-| [Firebase Firestore](https://firebase.google.com/docs/firestore) | Base de datos en tiempo real |
+| HTML / CSS / JavaScript (módulos ES, sin build) | La app completa |
+| [Firebase Firestore](https://firebase.google.com/docs/firestore) 10.12 | Datos. Toda escritura de una quincena va en una transacción, así dos dispositivos no se pisan |
 | [Firebase Authentication](https://firebase.google.com/docs/auth) | Login con Google |
-| [Chart.js](https://www.chartjs.org) | Gráficos de distribución y evolución |
-| [SheetJS (xlsx)](https://sheetjs.com) | Exportación a Excel |
-| [GitHub Pages](https://pages.github.com) | Hosting gratuito |
-
----
-
-## 📱 Compatibilidad
-
-Funciona en cualquier navegador moderno:
-
-- ✅ Chrome (PC, Android)
-- ✅ Safari (iPhone, iPad, Mac)
-- ✅ Firefox
-- ✅ Edge
-
----
-
-## 🔐 Privacidad y seguridad
-
-- Los datos se almacenan en **Firebase Firestore** bajo tu UID de Google
-- Las **reglas de seguridad** garantizan que solo el usuario autenticado accede a sus propios datos
-- El código fuente es público pero los **datos son completamente privados**
-- Ningún tercero puede leer ni modificar tu información
+| [Phosphor Icons](https://phosphoricons.com) | Íconos |
+| [Vercel](https://vercel.com) | Hosting. Se publica con `git push origin main` |
 
 ---
 
 ## 📂 Estructura del proyecto
 
 ```
-gastos-quincenales/
-├── index.html          # App completa (HTML + CSS + JS + Firebase)
-└── README.md           # Este archivo
+├── index.html              # App: interfaz, Panel, préstamos, configuración…
+├── js/
+│   ├── quincenas.js        # Fechas, festivos, día de pago, regla del salario (funciones puras)
+│   ├── planeacion-core.js  # Tabla de flujo de caja y resumen (funciones puras)
+│   └── planeacion.js       # Interfaz del módulo de Planeación
+├── tests/                  # Pruebas: node --test tests/
+├── tools/harness.mjs       # Copia de prueba sin login, con Firestore en memoria
+├── docs/                   # Auditoría y diseño del módulo de planeación
+├── firestore.rules         # Reglas de seguridad (firebase deploy --only firestore:rules)
+├── sw.js · manifest.json   # PWA
+└── vercel.json             # Cabeceras de seguridad y CSP
+```
+
+### Pruebas
+
+```bash
+node --test tests/                                  # funciones de fechas y de la tabla
+node tools/harness.mjs index.html /tmp/gq-prueba    # copia de prueba sin Firebase
+npx http-server /tmp/gq-prueba -p 5181 -c-1
 ```
 
 ---
 
-## 🗂️ Categorías disponibles
+## 🔐 Privacidad y seguridad
 
-`Vivienda` · `Alimentación` · `Transporte` · `Salud` · `Educación` · `Entretenimiento` · `Ropa` · `Servicios` · `Deudas` · `Ahorro` · `Otros`
+- Los datos se guardan en Firestore bajo `usuarios/{tu UID}/…`. Las reglas (`firestore.rules`) solo permiten que el usuario autenticado lea y escriba lo suyo.
+- El texto que escribes se guarda tal cual y se escapa al mostrarse.
+- La sesión se cierra tras 8 horas de inactividad.
 
 ---
 
-## 📅 Lógica de fechas de pago
+## 📅 Cómo se asigna una fecha a una quincena
 
-| Quincena | Fecha normal | Ajuste |
+Una quincena va **desde que llega su salario hasta el siguiente salario**:
+
+| Fecha | Quincena | Por qué |
 |---|---|---|
-| Q1 | Día 15 de cada mes | Si cae sábado, domingo o festivo → día hábil anterior |
-| Q2 | Último día del mes (el 31 se paga el 30) | Si cae sábado, domingo o festivo → día hábil anterior |
-
-Los festivos colombianos están precargados en la app.
+| 5 de diciembre | Nov Q2 | Se paga con el salario del 30 de noviembre |
+| 20 de diciembre | Dic Q1 | Se paga con el salario del 15 de diciembre |
+| 30 de diciembre | Dic Q2 | Ya llegó el salario de Q2 |
 
 ---
 
 ## 👤 Autor
 
-**Abraham Correa**  
-Ingeniero · Medellín, Colombia
+**Abraham Correa** · Medellín, Colombia
 
----
-
-*Desarrollado con asistencia de Claude (Anthropic) · 2025*
+*Desarrollado con asistencia de Claude (Anthropic).*

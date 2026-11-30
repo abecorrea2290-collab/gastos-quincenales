@@ -95,6 +95,34 @@ export function perDePago(f) {
 
 export const mesDePer = ({ y, m }) => `${y}_${m}`;
 
+// Fechas de un pago que se repite (Fase 6). Devuelve n fechas empezando por f0.
+//  'm' (cada mes): el mismo día cada mes; si el mes es más corto, su último
+//      día (31 ene → 28 feb → 31 mar: se vuelve al día original).
+//  'q' (cada quincena): alterna un día de la primera mitad y el mismo +15 en
+//      la segunda (15 → 30, 1 → 16, 20 → 5 del mes siguiente), con el mismo
+//      tope de fin de mes.
+export function fechasSerie(f0, tipo, n) {
+  const { y, m, d } = partirFecha(f0);
+  const out = [];
+  if (tipo === 'm') {
+    for (let i = 0; i < n; i++) {
+      const mm = m + i, yy = y + Math.floor(mm / 12), m12 = ((mm % 12) + 12) % 12;
+      out.push(fechaStr(yy, m12, Math.min(d, ultimoDia(yy, m12))));
+    }
+    return out;
+  }
+  // Quincenal: a = día de la primera mitad, a + 15 = día de la segunda
+  const a = d <= 15 ? d : d - 15;
+  let mi = m, yi = y, segunda = d > 15;
+  for (let i = 0; i < n; i++) {
+    const dia = segunda ? Math.min(a + 15, ultimoDia(yi, mi)) : a;
+    out.push(fechaStr(yi, mi, dia));
+    if (segunda) { mi++; if (mi === 12) { mi = 0; yi++; } }
+    segunda = !segunda;
+  }
+  return out;
+}
+
 // Suma (o resta) días a una fecha 'YYYY-MM-DD' sin pasar por la zona horaria
 export function sumarDias(f, n) {
   const { y, m, d } = partirFecha(f);

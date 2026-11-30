@@ -73,7 +73,7 @@ const runTransaction = async (d, fn) => {
 const deleteDoc = async r => { delete _DB[r.path]; };
 const collection = (d, p) => ({ path: p });
 const getDocs = async c => { const docs = Object.keys(_DB).filter(k => k.startsWith(c.path + '/') && !k.slice(c.path.length + 1).includes('/')).map(k => ({ id: k.split('/').pop(), ref: { path: k }, data: () => clone(_DB[k]) })); return { docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f) }; };
-const writeBatch = () => { const ops = []; return { delete: r => ops.push(() => delete _DB[r.path]), set: (r, v) => ops.push(() => { _DB[r.path] = clone(v); }), commit: async () => ops.forEach(o => o()) }; };
+const writeBatch = () => { const ops = []; return { delete: r => ops.push(() => delete _DB[r.path]), set: (r, v) => ops.push(() => { _DB[r.path] = clone(v); }), commit: async () => { if (window._fallaEscritura) throw new Error('escritura simulada'); ops.forEach(o => o()); } }; };
 const serverTimestamp = () => Date.now();
 const app = {}, auth = {}, db = {};
 window._probe = () => ({ cache, CP, ACTIVE, CY });

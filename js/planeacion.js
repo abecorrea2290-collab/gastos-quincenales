@@ -14,7 +14,7 @@
 //  se delegan por data-accion y todo texto pasa por esc() al pintarse.
 // ══════════════════════════════════════════════════════════════════════
 import { construirTabla, aPagado, aPendiente, descGasto, resumenPlan } from './planeacion-core.js';
-import { perKey, perDeKey, perDePago, cmpPer, hoyLocal, payDate, partirFecha, prevQ } from './quincenas.js';
+import { perKey, perDeKey, perDePago, cmpPer, hoyLocal, payDate, partirFecha, prevQ, fechasSerie } from './quincenas.js';
 
 let A = null;
 const E = { agrupar: 'q', conceptos: [], pagos: [], plan: [], cargado: false, tabla: null };
@@ -349,7 +349,7 @@ function dialogoCelda(perK, cid) {
     return `<div class="plan-pago${venc ? ' plan-pago-venc' : ''}">
       ${casilla}
       <div class="plan-pago-txt">
-        <div>${fechaCorta(p.fecha)} · ${A.esc(p.nota || c.nombre)}</div>
+        <div>${fechaCorta(p.fecha)} · ${A.esc(p.nota || c.nombre)}${p.serieId ? ` <span class="tag tag-neutral plan-serie" title="Pago ${p.serieN} de ${p.serieTotal} (${p.serieTipo === 'q' ? 'cada quincena' : 'cada mes'})"><i class="ph ph-repeat"></i> ${p.serieN}/${p.serieTotal}</span>` : ''}</div>
         <div class="plan-pago-sub">${pagado ? `<i class="ph ph-check-circle" style="color:var(--st-activo)"></i> Pagado ${p.fechaReal ? fechaCorta(p.fechaReal) : ''}${p.perReal && p.perReal !== p.per ? ` · gasto en ${nomPer(p.perReal)}` : ''}${p.montoReal != null && p.montoReal !== p.monto ? ` · programado ${num(p.monto)}` : ''}` : venc ? '<i class="ph ph-warning"></i> Vencido' : 'Pendiente'}${p.cat ? ' · ' + A.esc(p.cat) : ''}</div>
       </div>
       <span class="num">${num(pagado ? (p.montoReal ?? p.monto) : p.monto)}</span>
@@ -500,15 +500,73 @@ function desmarcar(id, directo) {
     'Desmarcar', ejecutar, false);
 }
 
+// ── Series de pagos repetidos (Fase 6) ────────────────────────────────
+// Cada repetición es un pago independiente (se paga, edita y borra solo),
+// con serieId / serieN / serieTotal / serieTipo para editar o borrar
+// "este y los siguientes".
+const siguientesDeSerie = p => !p.serieId ? [p] :
+  E.pagos.filter(x => x.serieId === p.serieId && x.estado !== 'pagado' && (x.serieN ?? 0) >= (p.serieN ?? 0))
+         .sort((a, b) => (a.serieN ?? 0) - (b.serieN ?? 0));
+
+// Crea todas las repeticiones de una vez (escritura atómica en lote)
+async function crearSerie(docs) {
+  const lote = A.writeBatch(A.db);
+  for (const { id, data } of docs) lote.set(refPago(id), data);
+  try { await lote.commit(); } catch (e) { throw new A.ErrorGuardado(e && e.message || 'error'); }
+  for (const { id, data } of docs) E.pagos.push({ id, ...data });
+}
+
+// Lee y modifica varios pagos en una transacción. fn(actual) devuelve el
+// nuevo pago, null para borrarlo o undefined para dejarlo. Los ya pagados
+// nunca se tocan. Devuelve cuántos cambió.
+async function modificarVarios(ids, fn) {
+  let n = 0;
+  try {
+    n = await A.runTransaction(A.db, async tx => {
+      const leidos = [];
+      for (const id of ids) leidos.push([id, await tx.get(refPago(id))]);   // todas las lecturas primero
+      let k = 0;
+      for (const [id, s] of leidos) {
+        if (!s.exists()) continue;
+        const actual = s.data();
+        if (actual.estado === 'pagado') continue;
+        const nuevo = fn(actual);
+        if (nuevo === undefined) continue;
+        if (nuevo === null) tx.delete(refPago(id)); else tx.set(refPago(id), nuevo);
+        k++;
+      }
+      return k;
+    });
+  } catch (e) { throw new A.ErrorGuardado(e && e.message || 'error'); }
+  E.cargado = false;                     // releer tal como quedó
+  return n;
+}
+
 function borrarPago(id) {
   const p = E.pagos.find(x => x.id === id); if (!p) return;
-  cerrar();
-  A.askConfirm('Eliminar pago programado', `${concepto(p.conceptoId)?.nombre || 'Pago'} del ${fechaCorta(p.fecha)} por ${A.fmtPlain(p.monto)}.`, 'Eliminar', async () => {
-    let r;
-    if (!await A.guardar(async () => { r = await modificarPago(id, () => null); })) return;
-    A.toast(r === 'pagado' ? 'Ese pago ya está marcado como pagado: desmárcalo primero' : 'Pago eliminado');
+  const sig = siguientesDeSerie(p);
+  const desc = `${A.esc(concepto(p.conceptoId)?.nombre || 'Pago')} del ${fechaCorta(p.fecha)} por <span class="num">${A.fmtPlain(p.monto)}</span>`;
+  const borrar = async ids => {
+    let n = 0;
+    if (!await A.guardar(async () => { n = await modificarVarios(ids, () => null); })) return;
+    cerrar();
+    A.toast(n === 0 ? 'Ese pago ya está marcado como pagado: desmárcalo primero' : n === 1 ? 'Pago eliminado' : `${n} pagos eliminados`);
     renderPlan();
-  }, true);
+  };
+  abrir(`<div class="dialog-title">Eliminar pago programado</div>
+    <p class="dialog-body" style="margin:0">${desc}.${p.serieId ? ` Es el pago ${p.serieN} de ${p.serieTotal} de una serie.` : ''}</p>
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" data-accion="cerrar">Cancelar</button>
+      ${p.serieId && sig.length > 1 ? `<button class="btn btn-danger" data-accion="siguientes">Este y los ${sig.length - 1} siguientes</button>` : ''}
+      <button class="btn btn-danger" data-accion="uno">${p.serieId && sig.length > 1 ? 'Solo este' : 'Eliminar'}</button>
+    </div>`, el => {
+    el.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-accion]'); if (!b) return;
+      if (b.dataset.accion === 'cerrar') cerrar();
+      else if (b.dataset.accion === 'uno') borrar([id]);
+      else if (b.dataset.accion === 'siguientes') borrar(sig.map(x => x.id));
+    });
+  });
 }
 
 function opcionesConceptos(sel) {
@@ -527,15 +585,35 @@ function pistaPer(fecha) {
   const p = perDePago(fecha);
   return `Cae en <strong>${A.MN[p.m]} Q${p.q}${p.y !== partirFecha(fecha).y ? ' ' + p.y : ''}</strong> · se paga con el salario del ${fechaCorta(payDate(p))}`;
 }
+// Vista previa de una serie: "12 pagos · 15 ene, 15 feb, 15 mar … 15 dic 2027"
+function pistaSerie(fecha, tipo, n) {
+  if (!tipo) return '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) return 'Elige la fecha del primer pago';
+  if (!(n >= 2 && n <= 60)) return 'Entre 2 y 60 pagos';
+  const fs = fechasSerie(fecha, tipo, n);
+  const ult = fs[fs.length - 1], pu = perDePago(ult);
+  const muestra = fs.slice(0, 3).map(fechaCorta).join(', ') + (n > 3 ? ` … ${fechaCorta(ult)} ${partirFecha(ult).y}` : '');
+  return `<strong>${n} pagos</strong> · ${muestra}. El último cae en ${A.MN[pu.m]} Q${pu.q} ${pu.y}`;
+}
 
 // Crear o editar un pago programado
 function dialogoPago(pago, pre = {}) {
   const ed = !!pago;
   const p = pago || { fecha: pre.fecha || hoyLocal(), conceptoId: pre.conceptoId || (E.conceptos.find(c => c.activo !== false && c.tipo !== 'presupuesto') || E.conceptos[0] || {}).id, monto: 0, nota: '' };
   const c0 = concepto(p.conceptoId);
+  const sig = ed ? siguientesDeSerie(pago) : [];
+  const enSerie = ed && pago.serieId && sig.length > 1;
+  const bloqueSerie = !ed ? `
+      <div class="field"><label>Repetir</label><select class="input" id="pp-rep"><option value="">No se repite</option><option value="q">Cada quincena</option><option value="m">Cada mes</option></select></div>
+      <div class="field" id="pp-veces-f" hidden><label>Número de pagos</label><input class="input num" type="number" id="pp-veces" min="2" max="60" value="12" inputmode="numeric"></div>
+      <div class="plan-pista plan-full" id="pp-serie"></div>`
+    : enSerie ? `
+      <div class="field plan-full"><label>Este es el pago ${pago.serieN} de ${pago.serieTotal} de una serie. Aplicar los cambios a:</label>
+        <div class="seg plan-seg-full"><button type="button" class="seg-opt on" data-alcance="uno">Solo este pago</button><button type="button" class="seg-opt" data-alcance="siguientes">Este y los ${sig.length - 1} siguientes</button></div>
+        <div class="plan-pista" id="pp-alcance"></div></div>` : '';
   abrir(`<div class="dialog-title">${ed ? 'Editar pago programado' : 'Nuevo pago programado'}</div>
     <div class="plan-form">
-      <div class="field"><label>Fecha programada</label><input class="input num" type="date" id="pp-fecha" value="${A.esc(p.fecha)}"><div class="plan-pista" id="pp-pista">${pistaPer(p.fecha)}</div></div>
+      <div class="field"><label>${ed ? 'Fecha programada' : 'Fecha (del primer pago, si se repite)'}</label><input class="input num" type="date" id="pp-fecha" value="${A.esc(p.fecha)}"><div class="plan-pista" id="pp-pista">${pistaPer(p.fecha)}</div></div>
       <div class="field"><label>Concepto (columna)</label><select class="input" id="pp-concepto">${opcionesConceptos(p.conceptoId)}</select></div>
       <div class="field plan-nuevo-c" id="pp-nuevo" hidden>
         <label>Nombre del nuevo concepto</label><input class="input" id="pp-nuevo-nombre" maxlength="40" placeholder="Cuota crédito nuevo">
@@ -544,13 +622,35 @@ function dialogoPago(pago, pre = {}) {
       <div class="field"><label>Categoría del gasto</label><select class="input" id="pp-cat">${opcionesCats(p.cat || c0?.cat || A.categorias()[0])}</select></div>
       <div class="field"><label>Monto programado (COP)</label><input class="input num" type="text" inputmode="text" id="pp-monto" value="${p.monto ? A.esc(num(p.monto)) : ''}" placeholder="0" oninput="onMoneyInput(this)"><div class="sum-preview"></div></div>
       <div class="field plan-full"><label>Nota (aparece en "Qué hacer")</label><input class="input" id="pp-nota" maxlength="80" value="${A.esc(p.nota || '')}" placeholder="Abonar a la 2095"></div>
+      ${bloqueSerie}
     </div>
     <div class="dialog-actions">
       <button class="btn btn-secondary" data-accion="cerrar">Cancelar</button>
       <button class="btn btn-primary" data-accion="guardar">${ed ? 'Guardar cambios' : 'Programar pago'}</button>
     </div>`, el => {
     const fecha = el.querySelector('#pp-fecha'), sel = el.querySelector('#pp-concepto');
-    fecha.addEventListener('input', () => { el.querySelector('#pp-pista').innerHTML = pistaPer(fecha.value); });
+    const rep = el.querySelector('#pp-rep'), veces = el.querySelector('#pp-veces');
+    let alcance = 'uno';
+    const pintarSerie = () => {
+      if (!rep) return;
+      el.querySelector('#pp-veces-f').hidden = !rep.value;
+      el.querySelector('#pp-serie').innerHTML = pistaSerie(fecha.value, rep.value, parseInt(veces.value, 10));
+      el.querySelector('[data-accion="guardar"]').textContent = rep.value ? `Programar ${parseInt(veces.value, 10) || ''} pagos` : 'Programar pago';
+    };
+    const pintarAlcance = () => {
+      const t = el.querySelector('#pp-alcance'); if (!t) return;
+      t.innerHTML = alcance === 'uno' ? '' : (fecha.value !== pago.fecha
+        ? `Las fechas de los siguientes se recalculan desde la nueva fecha (${pago.serieTipo === 'q' ? 'cada quincena' : 'cada mes'}). Los ya pagados no cambian.`
+        : 'Se cambian monto, concepto, categoría y nota de los pendientes; los ya pagados no cambian.');
+    };
+    fecha.addEventListener('input', () => { el.querySelector('#pp-pista').innerHTML = pistaPer(fecha.value); pintarSerie(); pintarAlcance(); });
+    rep?.addEventListener('change', pintarSerie);
+    veces?.addEventListener('input', pintarSerie);
+    el.querySelectorAll('[data-alcance]').forEach(b => b.addEventListener('click', () => {
+      alcance = b.dataset.alcance;
+      el.querySelectorAll('[data-alcance]').forEach(x => x.classList.toggle('on', x === b));
+      pintarAlcance();
+    }));
     sel.addEventListener('change', () => {
       el.querySelector('#pp-nuevo').hidden = sel.value !== '__nuevo';
       const c = concepto(sel.value);
@@ -563,10 +663,13 @@ function dialogoPago(pago, pre = {}) {
       if (b.dataset.accion !== 'guardar') return;
       const f = val(el, '#pp-fecha'), monto = A.evalMoney(val(el, '#pp-monto'));
       const nota = A.limpiarTexto(val(el, '#pp-nota')).slice(0, 80), cat = val(el, '#pp-cat');
+      const tipoRep = rep ? rep.value : '', n = veces ? parseInt(veces.value, 10) : 1;
       let cid = sel.value;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) { A.toast('La fecha programada es obligatoria'); return; }
       if (!(monto > 0) || monto > MAX) { A.toast('Ingresa un monto entre $ 1 y $ 100.000.000'); return; }
+      if (tipoRep && !(n >= 2 && n <= 60)) { A.toast('Una serie tiene entre 2 y 60 pagos'); return; }
       b.disabled = true;
+      let resultado = '';
       const ok = await A.guardar(async () => {
         if (cid === '__nuevo') {
           const nombre = A.limpiarTexto(val(el, '#pp-nuevo-nombre')).slice(0, 40);
@@ -576,17 +679,36 @@ function dialogoPago(pago, pre = {}) {
           cid = idDoc();
           await modificarConceptos(l => l.push({ id: cid, nombre, orden: l.length, cat, tipo: presup ? 'presupuesto' : 'pago', activo: true }));
         }
-        const id = ed ? pago.id : idDoc();
-        const r = await modificarPago(id, actual => ({
-          ...(actual || { creado: Date.now(), estado: 'pendiente' }),
-          fecha: f, per: perKey(perDePago(f)), conceptoId: cid, cat, monto, nota, actualizado: Date.now(),
-        }));
-        if (r === 'pagado') { A.toast('Ese pago ya está marcado como pagado: desmárcalo primero'); throw new A.ErrorGuardado('limite'); }
+        const ahora = Date.now();
+        const campos = fe => ({ fecha: fe, per: perKey(perDePago(fe)), conceptoId: cid, cat, monto, nota, actualizado: ahora });
+        if (!ed && tipoRep) {
+          // Serie nueva: todas las repeticiones en un solo lote
+          const serieId = idDoc();
+          await crearSerie(fechasSerie(f, tipoRep, n).map((fe, i) => ({
+            id: `${idDoc()}${i}`,
+            data: { ...campos(fe), estado: 'pendiente', creado: ahora, serieId, serieN: i + 1, serieTotal: n, serieTipo: tipoRep },
+          })));
+          resultado = `${n} pagos programados`;
+        } else if (enSerie && alcance === 'siguientes') {
+          // Este y los siguientes pendientes; si cambió la fecha, se recalculan
+          // las de los siguientes desde la nueva, manteniendo su posición
+          const cambioFecha = f !== pago.fecha, base = pago.serieN;
+          const k = await modificarVarios(sig.map(x => x.id), actual => {
+            const fe = cambioFecha ? fechasSerie(f, actual.serieTipo || 'm', actual.serieN - base + 1).at(-1) : actual.fecha;
+            return { ...actual, ...campos(fe) };
+          });
+          resultado = `${k} pago${k !== 1 ? 's' : ''} actualizado${k !== 1 ? 's' : ''}`;
+        } else {
+          const id = ed ? pago.id : idDoc();
+          const r = await modificarPago(id, actual => ({ ...(actual || { creado: ahora, estado: 'pendiente' }), ...campos(f) }));
+          if (r === 'pagado') { A.toast('Ese pago ya está marcado como pagado: desmárcalo primero'); throw new A.ErrorGuardado('limite'); }
+          resultado = `${ed ? 'Pago actualizado' : 'Pago programado'} en ${nomPer(perKey(perDePago(f)), true)}`;
+        }
       });
       b.disabled = false;
       if (!ok) return;
       cerrar();
-      A.toast(`${ed ? 'Pago actualizado' : 'Pago programado'} en ${nomPer(perKey(perDePago(f)), true)}`);
+      A.toast(resultado);
       renderPlan();
     });
   });

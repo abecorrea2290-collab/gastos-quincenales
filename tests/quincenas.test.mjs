@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   festivosCO, payDate, perDePago, perCalendario, perKey, perDeKey, prevQ, nextQ,
-  rangoCal, hoyLocal, cmpPer, quincenasEntre, ultimoDia, esHabil, sumarDias,
+  rangoCal, hoyLocal, cmpPer, quincenasEntre, ultimoDia, esHabil, sumarDias, fechasSerie,
 } from '../js/quincenas.js';
 
 const P = k => perDeKey(k);
@@ -98,4 +98,24 @@ test('sumar días cruzando meses, años y bisiestos', () => {
   assert.equal(sumarDias('2026-12-25', 10), '2027-01-04');
   assert.equal(sumarDias('2028-02-28', 1), '2028-02-29');
   assert.equal(sumarDias('2027-03-01', -1), '2027-02-28');
+});
+
+test('serie mensual: fin de mes, febrero, bisiesto y cambio de año', () => {
+  assert.deepEqual(fechasSerie('2027-01-31', 'm', 4), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+  assert.deepEqual(fechasSerie('2027-11-15', 'm', 3), ['2027-11-15', '2027-12-15', '2028-01-15']);
+  assert.deepEqual(fechasSerie('2028-01-30', 'm', 2), ['2028-01-30', '2028-02-29']);
+  assert.equal(fechasSerie('2027-01-10', 'm', 12).length, 12);
+});
+
+test('serie quincenal: alterna mitades del mes con tope de fin de mes', () => {
+  assert.deepEqual(fechasSerie('2027-01-15', 'q', 4), ['2027-01-15', '2027-01-30', '2027-02-15', '2027-02-28']);
+  assert.deepEqual(fechasSerie('2027-12-20', 'q', 3), ['2027-12-20', '2028-01-05', '2028-01-20']);
+  assert.deepEqual(fechasSerie('2028-02-01', 'q', 2), ['2028-02-01', '2028-02-16']);
+  assert.deepEqual(fechasSerie('2028-01-14', 'q', 4), ['2028-01-14', '2028-01-29', '2028-02-14', '2028-02-29']);
+});
+
+test('una serie quincenal cae en quincenas consecutivas (regla del salario)', () => {
+  // Pagos el 15 y el 30 (día de salario): cada uno en una quincena distinta y seguida
+  const pers = fechasSerie('2027-01-15', 'q', 6).map(f => perKey(perDePago(f)));
+  assert.deepEqual(pers, ['2027_0_1', '2027_0_2', '2027_1_1', '2027_1_2', '2027_2_1', '2027_2_2']);
 });
