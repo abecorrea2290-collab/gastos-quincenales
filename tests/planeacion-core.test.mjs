@@ -2,7 +2,7 @@
 // Caso del diseño (§10): Ene Q1 y Ene Q2 de 2027 con datos reales, Feb futuro.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { construirTabla, columnasVisibles, aPagado, aPendiente, descGasto } from '../js/planeacion-core.js';
+import { construirTabla, columnasVisibles, aPagado, aPendiente, descGasto, resumenPlan } from '../js/planeacion-core.js';
 import { perDeKey } from '../js/quincenas.js';
 
 const P = perDeKey;
@@ -134,4 +134,28 @@ test('un pago pagado deja de ser pendiente: el proyectado no lo descuenta dos ve
   assert.equal(f2.proyectado, 5400000);
   assert.equal(f2.celdas.c5942.estado, 'pagado');
   assert.equal(f2.celdas.vida.monto, 300000);                 // el gasto programado no cuenta como gasto de vida
+});
+
+test('resumen: déficit desde la quincena en curso, cierre, vencidos y próximos', () => {
+  const R = resumenPlan({ tabla: T, pagos, conceptos, hoy: '2027-01-25' });
+  assert.deepEqual([R.deficit.per, R.deficit.monto], ['2027_1_1', -950000]);   // primera quincena que no alcanza
+  assert.equal(R.cierre, 4050000);
+  assert.equal(R.minimo.per, '2027_1_1');
+  // vencido: p2 (20 ene). Los presupuestos (p3, p5) no cuentan
+  assert.deepEqual(R.vencidos.pagos.map(p => p.id), ['p2']);
+  assert.equal(R.vencidos.total, 200000);
+  // próximos 15 días (25 ene → 9 feb): p4 (30 ene)
+  assert.deepEqual(R.proximos.pagos.map(p => p.id), ['p4']);
+  // Sin tabla (aviso del Panel): solo vencidos y próximos
+  const S = resumenPlan({ tabla: null, pagos, conceptos, hoy: '2027-01-25' });
+  assert.equal(S.deficit, null);
+  assert.equal(S.vencidos.n, 1);
+});
+
+test('resumen: un déficit en una quincena pasada no cuenta como "no alcanza"', () => {
+  const per = { ...periodos, '2027_0_1': { ...periodos['2027_0_1'], items: [{ id: 1, amount: 9000000 }] } };
+  const T3 = construirTabla({ ...base, periodos: per, pagos: pagos.filter(p => p.id !== 'p8') });
+  assert.ok(T3.filas.find(f => f.per === '2027_0_1').proyectado < 0);
+  const R = resumenPlan({ tabla: T3, pagos: pagos.filter(p => p.id !== 'p8'), conceptos, hoy: '2027-01-25' });
+  assert.equal(R.deficit, null);
 });

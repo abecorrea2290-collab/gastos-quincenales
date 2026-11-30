@@ -13,7 +13,7 @@
 //  Seguridad: ningún texto del usuario va dentro de un onclick; los eventos
 //  se delegan por data-accion y todo texto pasa por esc() al pintarse.
 // ══════════════════════════════════════════════════════════════════════
-import { construirTabla, aPagado, aPendiente, descGasto } from './planeacion-core.js';
+import { construirTabla, aPagado, aPendiente, descGasto, resumenPlan } from './planeacion-core.js';
 import { perKey, perDeKey, perDePago, cmpPer, hoyLocal, payDate, partirFecha, prevQ } from './quincenas.js';
 
 let A = null;
@@ -33,6 +33,7 @@ export function initPlaneacion(api) {
   A = api;
   window.renderPlan = renderPlan;
   window._planInvalidar = () => { E.cargado = false; };
+  window._planAlerta = pintarAlertaPanel;
 }
 
 // ── Datos ─────────────────────────────────────────────────────────────
@@ -101,16 +102,19 @@ async function renderPlan() {
     // año posterior, también hay que leer los años intermedios
     for (let a = Math.min(y, ancla.y); a <= y; a++)
       for (const { mi, q, d } of await A.loadYear(a)) periodos[`${a}_${mi}_${q}`] = d;
-    E.tabla = construirTabla({
-      periodos, pagos: E.pagos, ingresosPlan: E.plan, conceptos: E.conceptos, ajustes: A.ajustes(),
-      hoy: hoyLocal(), desde: { y, m: 0, q: 1 }, hasta: { y, m: 11, q: 2 }, ancla, agrupar: E.agrupar,
-    });
+    const datos = { periodos, pagos: E.pagos, ingresosPlan: E.plan, conceptos: E.conceptos, ajustes: A.ajustes(),
+                    hoy: hoyLocal(), desde: { y, m: 0, q: 1 }, hasta: { y, m: 11, q: 2 }, ancla };
+    // El resumen siempre se calcula por quincena, aunque se vea por mes:
+    // así dice en qué quincena exacta deja de alcanzar
+    const tablaQ = construirTabla({ ...datos, agrupar: 'q' });
+    E.tabla = E.agrupar === 'q' ? tablaQ : construirTabla({ ...datos, agrupar: E.agrupar });
+    E.resumen = resumenPlan({ tabla: tablaQ, pagos: E.pagos, conceptos: E.conceptos, hoy: datos.hoy });
   } catch (e) {
     console.error(e);
     body.innerHTML = `<div class="empty">No se pudo cargar la planeación. Revisa tu conexión.</div>`;
     return;
   }
-  body.innerHTML = barra() + (E.conceptos.length ? tablaHTML(E.tabla) : vacio());
+  body.innerHTML = barra() + (E.conceptos.length ? resumenHTML(E.resumen) + tablaHTML(E.tabla) : vacio());
   body.onclick = alClic;
   A.refrescarLateral?.();
   // Llevar a la vista la quincena en curso
@@ -135,6 +139,79 @@ function barra() {
     <span><em>5.000.000*</em> Ingreso proyectado</span>
     <span><span class="plan-ancla-dot"></span>Quincena en curso</span>
   </div>`;
+}
+
+// ¿Alcanza el plan? — tarjetas sobre la tabla (Fase 5)
+function resumenHTML(r) {
+  const y = A.anio();
+  const conSigno = v => `${v < 0 ? '−' : ''}${A.fmtPlain(v)}`;
+  const a = !r.desdeAncla
+    ? { cls: '', ic: 'ph-clock-counter-clockwise', t: `${y} ya pasó`, s: 'Solo hay datos reales: no hay nada que proyectar' }
+    : r.deficit
+      ? { cls: 'plan-res-mal', ic: 'ph-warning', t: `No alcanza en ${nomPer(r.deficit.per, true)}`,
+          s: `Faltarían ${A.fmtPlain(-r.deficit.monto)}: ajusta pagos o ingresos de esa quincena o de las anteriores` }
+      : { cls: 'plan-res-bien', ic: 'ph-check-circle', t: `Sí alcanza hasta diciembre`,
+          s: r.minimo ? `El saldo más bajo será ${conSigno(r.minimo.proyectado)} en ${nomPer(r.minimo.per)}` : '' };
+  const tarjeta = (tipo, g, titulo, vacioTxt, mal) => `
+    <button class="plan-res plan-res-btn${mal && g.n ? ' plan-res-mal' : ''}" data-accion="lista" data-tipo="${tipo}" ${g.n ? '' : 'disabled'}>
+      <div class="stat-lbl">${titulo}</div>
+      <div class="plan-res-val">${g.n ? `<span class="num">${A.fmtPlain(g.total)}</span>` : '<span class="plan-ok">—</span>'}</div>
+      <div class="plan-res-sub">${g.n ? `${g.n} pago${g.n !== 1 ? 's' : ''} · ver y registrar` : vacioTxt}</div>
+    </button>`;
+  return `<section class="plan-resumen">
+    <div class="plan-res ${a.cls}">
+      <div class="stat-lbl">¿Alcanza el plan?</div>
+      <div class="plan-res-val"><i class="ph ${a.ic}"></i> ${a.t}</div>
+      <div class="plan-res-sub">${a.s}</div>
+    </div>
+    <div class="plan-res">
+      <div class="stat-lbl">Proyectado al cierre de ${y}</div>
+      <div class="plan-res-val num${r.cierre < 0 ? ' plan-neg' : ''}">${r.cierre === null ? '—' : conSigno(r.cierre)}</div>
+      <div class="plan-res-sub">Después de pagar todo lo programado</div>
+    </div>
+    ${tarjeta('vencidos', r.vencidos, 'Vencidos sin pagar', 'Nada vencido', true)}
+    ${tarjeta('proximos', r.proximos, `Próximos ${r.dias} días`, 'Nada por pagar pronto', false)}
+  </section>`;
+}
+
+// Lista de pagos vencidos o próximos, con acceso directo a "Registrar pago"
+function dialogoLista(tipo) {
+  const g = E.resumen && E.resumen[tipo]; if (!g || !g.n) return;
+  const hoy = hoyLocal();
+  abrir(`<div class="dialog-title">${tipo === 'vencidos' ? 'Pagos vencidos sin pagar' : `Por pagar en los próximos ${E.resumen.dias} días`}</div>
+    <div class="plan-lista">${g.pagos.map(p => {
+      const c = concepto(p.conceptoId);
+      return `<div class="plan-pago${p.fecha < hoy ? ' plan-pago-venc' : ''}">
+        <div class="plan-pago-txt"><div>${fechaCorta(p.fecha)} · ${A.esc(p.nota || (c ? c.nombre : 'Pago'))}</div>
+          <div class="plan-pago-sub">${A.esc(c ? c.nombre : '')} · ${nomPer(p.per)}</div></div>
+        <span class="num">${num(p.monto)}</span>
+        <button class="btn btn-secondary" data-accion="pagar" data-id="${A.esc(p.id)}"><i class="ph ph-check"></i> Pagar</button>
+      </div>`;
+    }).join('')}</div>
+    <div class="dialog-actions"><button class="btn btn-secondary" data-accion="cerrar">Cerrar</button></div>`, el => {
+    el.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-accion]'); if (!b) return;
+      if (b.dataset.accion === 'cerrar') cerrar();
+      else if (b.dataset.accion === 'pagar') dialogoPagar(b.dataset.id);
+    });
+  });
+}
+
+// Aviso en el Panel cuando hay pagos programados vencidos: hoy solo se
+// veían entrando a Planeación
+async function pintarAlertaPanel() {
+  const el = document.getElementById('plan-alerta');
+  if (!el) return;
+  try { if (!E.cargado) await cargar(); } catch (e) { return; }
+  const r = resumenPlan({ tabla: null, pagos: E.pagos, conceptos: E.conceptos, hoy: hoyLocal() });
+  if (!document.body.contains(el)) return;            // el Panel se repintó mientras se cargaba
+  if (!r.vencidos.n) { el.innerHTML = ''; return; }
+  el.innerHTML = `<button class="banner-accent plan-alerta" data-ir-plan>
+    <i class="ph ph-warning" style="font-size:16px;flex:none"></i>
+    <span><strong>${r.vencidos.n} pago${r.vencidos.n !== 1 ? 's' : ''} programado${r.vencidos.n !== 1 ? 's' : ''} vencido${r.vencidos.n !== 1 ? 's' : ''}</strong> sin registrar · <span class="num">${A.fmtPlain(r.vencidos.total)}</span></span>
+    <span class="plan-alerta-ir">Ver en Planeación <i class="ph ph-arrow-right"></i></span>
+  </button>`;
+  el.querySelector('[data-ir-plan]').onclick = () => window.sbNav('plan');
 }
 
 function vacio() {
@@ -235,6 +312,7 @@ async function alClic(ev) {
   else if (a === 'conceptos-sugeridos') await crearSugeridos();
   else if (a === 'celda') dialogoCelda(el.dataset.per, el.dataset.c);
   else if (a === 'pagar') dialogoPagar(el.dataset.id);
+  else if (a === 'lista') dialogoLista(el.dataset.tipo);
   else if (a === 'ingreso') dialogoIngresosPer(el.dataset.per);
   else if (a === 'ir') { const p = perDeKey(el.dataset.per); A.irAQuincena(p.y, p.m, p.q); }
 }

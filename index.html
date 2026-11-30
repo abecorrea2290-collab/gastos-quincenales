@@ -21,7 +21,7 @@
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.7.0</title>
+<title>Gastos GQ v2.8.0</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -552,6 +552,23 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 .plan-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .plan-full,.plan-nuevo-c{grid-column:1 / -1}
 .plan-pista{font-size:11.5px;color:var(--color-accent-300);margin-top:5px;line-height:1.4}
+/* ¿Alcanza el plan? (Fase 5) */
+.plan-resumen{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:12px}
+.plan-res{padding:13px 15px;border-radius:10px;background:var(--color-surface);box-shadow:var(--shadow-sm);text-align:left;color:inherit;font:inherit;border:0;min-width:0}
+.plan-res-btn{cursor:pointer}
+.plan-res-btn:disabled{cursor:default}
+.plan-res-btn:not(:disabled):hover{box-shadow:0 0 0 1px var(--color-accent)}
+.plan-res-val{font-family:var(--font-heading);font-size:19px;letter-spacing:-0.01em;margin-top:6px;display:flex;align-items:center;gap:7px}
+.plan-res-sub{font-size:11.5px;color:var(--color-neutral-500);margin-top:3px;line-height:1.35}
+.plan-res-bien .plan-res-val{color:var(--st-activo)}
+.plan-res-mal{box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--st-cerrado) 55%, transparent)}
+.plan-res-mal .plan-res-val{color:var(--st-cerrado)}
+@media(max-width:1080px){ .plan-resumen{grid-template-columns:repeat(2,minmax(0,1fr))} .plan-resumen > :first-child{grid-column:1 / -1} }
+/* Aviso de vencidos en el Panel: el contenedor no ocupa espacio si está vacío */
+#plan-alerta{display:contents}
+.plan-alerta{width:100%;border:0;font:inherit;text-align:left;cursor:pointer;background:color-mix(in srgb, var(--st-cerrado) 14%, var(--color-surface));color:var(--color-neutral-100);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--st-cerrado) 50%, transparent)}
+.plan-alerta .ph-warning{color:var(--st-cerrado)}
+.plan-alerta-ir{margin-left:auto;display:inline-flex;align-items:center;gap:5px;color:var(--color-accent-200);white-space:nowrap}
 /* Casilla "Pagado" y atajos de "Qué hacer" */
 .plan-chk{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-500);cursor:pointer;flex:none}
 .plan-chk input{width:20px;height:20px;accent-color:var(--st-activo);cursor:pointer;margin:0}
@@ -1015,6 +1032,12 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='#c07b86', ST_ACTIVO='#7fae9c', ST_PROXIMO='var(--color-neutral-600)';
 
 const CHANGELOG=[
+  { ver:'2.8.0', date:'2026-11-30', changes:[
+    '¿Alcanza el plan? Arriba de la tabla de Planeación: si el plan alcanza todo el año o en qué quincena empieza a faltar plata y cuánto',
+    'Proyectado al cierre del año, pagos vencidos sin registrar y lo que hay que pagar en los próximos 15 días, con acceso directo a "Pagar"',
+    'El saldo proyectado sigue de un año al siguiente: un déficit de diciembre se ve en enero',
+    'Aviso en el Panel cuando hay pagos programados vencidos, con enlace a Planeación',
+  ]},
   { ver:'2.7.0', date:'2026-11-30', changes:[
     'Casilla "Pagado" en cada pago programado: confirmas el monto y la fecha reales y el gasto se crea solo en la quincena que corresponde, con su categoría',
     'El gasto y el pago se guardan juntos o no se guarda ninguno: nunca queda un pago marcado sin gasto ni un gasto suelto',
@@ -2138,6 +2161,7 @@ function buildPanel(ctx){
     </section>
 
     ${alert}
+    <div id="plan-alerta"></div>
 
     <section class="grid4">
       ${statCard('ph ph-wallet','Ingreso base',fmtPlain(data.income),'','',trendIn)}
@@ -2233,6 +2257,7 @@ async function renderMain(){
   aplicarAnimacion(body);
   if(animando) contarCifra(body.querySelector(".hero-num"), bal);
   renderYearBars();
+  window._planAlerta?.();             // aviso de pagos programados vencidos
 }
 
 async function renderMonthly(){
@@ -2283,6 +2308,7 @@ async function renderMonthly(){
   aplicarAnimacion(body);
   if(animando) contarCifra(body.querySelector(".hero-num"), bal);
   renderYearBars();
+  window._planAlerta?.();             // aviso de pagos programados vencidos
 }
 
 function updateSidebarBalance(bal,out,pct){

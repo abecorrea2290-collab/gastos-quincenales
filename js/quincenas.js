@@ -95,6 +95,12 @@ export function perDePago(f) {
 
 export const mesDePer = ({ y, m }) => `${y}_${m}`;
 
+// Suma (o resta) días a una fecha 'YYYY-MM-DD' sin pasar por la zona horaria
+export function sumarDias(f, n) {
+  const { y, m, d } = partirFecha(f);
+  return isoUTC(Date.UTC(y, m, d) + n * DIA);
+}
+
 // Lista inclusiva de quincenas entre a y b
 export function quincenasEntre(a, b) {
   const out = [];

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   festivosCO, payDate, perDePago, perCalendario, perKey, perDeKey, prevQ, nextQ,
-  rangoCal, hoyLocal, cmpPer, quincenasEntre, ultimoDia, esHabil,
+  rangoCal, hoyLocal, cmpPer, quincenasEntre, ultimoDia, esHabil, sumarDias,
 } from '../js/quincenas.js';
 
 const P = k => perDeKey(k);
@@ -91,4 +91,11 @@ test('días hábiles', () => {
   assert.equal(esHabil('2026-06-15'), false);
   assert.equal(esHabil('2026-06-16'), true);
   assert.equal(esHabil('2026-11-28'), false);   // sábado
+});
+
+test('sumar días cruzando meses, años y bisiestos', () => {
+  assert.equal(sumarDias('2026-11-30', 15), '2026-12-15');
+  assert.equal(sumarDias('2026-12-25', 10), '2027-01-04');
+  assert.equal(sumarDias('2028-02-28', 1), '2028-02-29');
+  assert.equal(sumarDias('2027-03-01', -1), '2027-02-28');
 });

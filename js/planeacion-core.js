@@ -5,7 +5,7 @@
 //  totales. La interfaz (planeacion.js) solo pinta lo que sale de aquí.
 //  Reglas en docs/diseno-planeacion.md §5. Pruebas: tests/planeacion-core.test.mjs
 // ══════════════════════════════════════════════════════════════════════
-import { perKey, perDeKey, cmpPer, quincenasEntre } from './quincenas.js';
+import { perKey, perDeKey, cmpPer, quincenasEntre, sumarDias } from './quincenas.js';
 
 const suma = (arr, campo) => (arr || []).reduce((a, x) => a + (Number(x[campo]) || 0), 0);
 const PESO_ESTADO = { pagado: 0, pendiente: 1, parcial: 2, vencido: 3 };
@@ -172,6 +172,31 @@ function totalizar(filas, cols) {
     t.proyectado = f.proyectado;
   }
   return t;
+}
+
+// ── Resumen: ¿alcanza el plan? (Fase 5) ───────────────────────────────
+// tabla: resultado de construirTabla en vista QUINCENAL (puede ser null si
+// solo se piden los vencidos, p. ej. para el aviso del Panel).
+export function resumenPlan({ tabla, pagos, conceptos, hoy, dias = 15 }) {
+  const presu = new Set(conceptos.filter(c => c.tipo === 'presupuesto').map(c => c.id));
+  const porFecha = (a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0;
+  const pend = pagos.filter(p => p.estado !== 'pagado' && !presu.has(p.conceptoId));
+  const vencidos = pend.filter(p => p.fecha < hoy).sort(porFecha);
+  const limite = sumarDias(hoy, dias);
+  const proximos = pend.filter(p => p.fecha >= hoy && p.fecha <= limite).sort(porFecha);
+  const grupo = l => ({ n: l.length, total: l.reduce((a, p) => a + p.monto, 0), pagos: l });
+  const r = { vencidos: grupo(vencidos), proximos: grupo(proximos), dias, deficit: null, cierre: null, desdeAncla: false };
+  if (tabla) {
+    // Solo importa desde la quincena en curso: un "proyectado" negativo de
+    // una quincena pasada ya no se puede corregir
+    const vigentes = tabla.filas.filter(f => f.esAncla || !f.real);
+    const f = vigentes.find(x => x.proyectado < 0);
+    r.desdeAncla = vigentes.length > 0;
+    if (f) r.deficit = { per: f.per, p: f.p, monto: f.proyectado };
+    r.cierre = tabla.totales.proyectado;
+    r.minimo = vigentes.length ? vigentes.reduce((m, x) => x.proyectado < m.proyectado ? x : m) : null;
+  }
+  return r;
 }
 
 // ── Estado de un pago programado (Fase 4) ─────────────────────────────
