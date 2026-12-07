@@ -28,7 +28,7 @@ try{var t=localStorage.getItem('gq_tema');if(t==='light'||t==='dark')document.do
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.11.0</title>
+<title>Gastos GQ v2.11.1</title>
 <style>
 /* ══════════════════════════════════════════════════════════════════════
    SISTEMA DE DISEÑO — basado en las Human Interface Guidelines de Apple
@@ -532,20 +532,20 @@ dialog.dialog::backdrop{background:rgb(0 0 0 / .4);overflow:hidden;overscroll-be
 @media(max-width:1080px){
   .sb{display:none!important}
   .bnav{display:flex!important}
-  .main{padding-bottom:76px}
+  .main{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
   .grid4,.grid3{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .hero,.split,.income-grid,.donutgrid{grid-template-columns:minmax(0,1fr)!important}
   .expense-grid,.prest-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .expense-grid > *:nth-child(2){grid-column:1 / -1}
   .catrow{grid-template-columns:minmax(0,1fr) 90px 56px!important}
   .catrow > *:nth-child(2){display:none}
-  .pad,.topbar{padding-left:16px!important;padding-right:16px!important}
+  .pad,.topbar{padding-left:max(16px,env(safe-area-inset-left,0px))!important;padding-right:max(16px,env(safe-area-inset-right,0px))!important}
   .yearbars{gap:4px}
 }
 @media(max-width:620px){
   .grid4,.grid3,.expense-grid,.prest-grid{grid-template-columns:minmax(0,1fr)!important}
   h1{font-size:1.75rem}
-  .topbar{padding-top:10px;padding-bottom:10px}
+  .topbar{padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:10px}
   .yearbars{gap:4px}
 }
 /* iOS hace zoom a toda la página al enfocar un campo con letra < 16px, y al
@@ -1119,6 +1119,10 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='var(--st-cerrado)', ST_ACTIVO='var(--st-activo)', ST_PROXIMO='var(--st-proximo)';
 
 const CHANGELOG=[
+  { ver:'2.11.1', date:'2026-12-07', changes:[
+    'Móvil: la barra superior ya no queda debajo de la hora y el notch del teléfono.',
+    'Móvil: el final de cada pantalla deja espacio para la barra de gestos.'
+  ]},
   { ver:'2.11.0', date:'2026-12-07', changes:[
     'Nuevo diseño basado en las guías de Apple: fondos y textos del sistema, tipografía del sistema (SF en iPhone y Mac), tarjetas planas, botones con relleno para la acción principal, control segmentado e interruptores como los de iOS',
     'Modo claro y oscuro: la app sigue al dispositivo, y en Configuración → Apariencia puedes fijar uno',

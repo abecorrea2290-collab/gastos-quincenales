@@ -4,6 +4,10 @@ Todos los cambios importantes de la app se documentan aquí. El detalle de cada 
 
 ---
 
+## [2.11.1] - 2026-12-07 — Zonas seguras en móvil
+- La barra superior respeta el notch y la barra de estado; antes quedaba tapada por la hora.
+- El contenido deja espacio para la barra de gestos debajo de la navegación.
+
 ## [2.11.0] - 2026-12-07 — Diseño Apple (HIG) y Modern Web Guidance
 - Colores semánticos de iOS con modo claro y oscuro (sigue al sistema o se fija en Configuración), tipografía del sistema, componentes al estilo iOS.
 - Diálogos nativos (<dialog> + showModal), hojas inferiores en móvil, avisos en la capa superior.
