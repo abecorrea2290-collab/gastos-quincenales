@@ -2,13 +2,20 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<meta name="theme-color" content="#161826">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="text-scale" content="scale">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>
+/* Aplica el modo elegido (claro/oscuro) antes del primer pintado: sin parpadeo */
+try{var t=localStorage.getItem('gq_tema');if(t==='light'||t==='dark')document.documentElement.style.colorScheme=t}catch(e){}
+</script>
 <meta name="apple-mobile-web-app-title" content="Gastos GQ">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
@@ -21,180 +28,248 @@
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.10.2</title>
+<title>Gastos GQ v2.11.0</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
 /* ══════════════════════════════════════════════════════════════════════
-   NOCTURNE — tokens del sistema de diseño (fuente de verdad del look)
+   SISTEMA DE DISEÑO — basado en las Human Interface Guidelines de Apple
+   (colores semánticos de iOS, escala tipográfica, controles) y en Modern
+   Web Guidance de Chrome (color-scheme + light-dark(), <dialog> nativo,
+   tamaños de toque, texto escalable).
+
+   Los tokens conservan sus nombres anteriores (--color-bg, --color-neutral-*,
+   --color-accent-*…) pero ahora son SEMÁNTICOS: cada uno resuelve a un valor
+   claro u oscuro según el esquema. "neutral-100" es siempre el texto de más
+   contraste y "neutral-900" el relleno más suave, en ambos modos.
+   El esquema sigue al sistema; Configuración → Apariencia puede fijarlo
+   (pone color-scheme en :root y light-dark() lo respeta).
    ══════════════════════════════════════════════════════════════════════ */
 :root{
-  --color-bg:#161826;
-  --color-surface:#232532;
-  --color-text:#e9e9ed;
-  --color-accent:#9184d9;
-  --color-divider:color-mix(in srgb, #e9e9ed 16%, transparent);
+  color-scheme:light dark;
 
-  --color-neutral-100:#f3f5fe;--color-neutral-200:#e4e7f5;--color-neutral-300:#cfd3e5;
-  --color-neutral-400:#b2b6ca;--color-neutral-500:#9397ab;--color-neutral-600:#75798c;
-  --color-neutral-700:#595d6c;--color-neutral-800:#3f424d;--color-neutral-900:#292b31;
+  /* Tinte (color de acento): applyAccent() fija estas seis variables.
+     -l = modo claro, -d = modo oscuro. Valores verificados con WCAG:
+     texto ≥ 4.5:1 sobre las superficies y texto del botón relleno ≥ 4.5:1. */
+  --tint-l:#4F4CD1;--tint-d:#7D7AFF;
+  --tint-fill-l:#4F4CD1;--tint-fill-d:#625FC7;
+  --on-tint-l:#FFFFFF;--on-tint-d:#FFFFFF;
 
-  --color-accent-100:#f5f4ff;--color-accent-200:#e7e5fe;--color-accent-300:#d2cefd;
-  --color-accent-400:#b5abfc;--color-accent-500:#968ae0;--color-accent-600:#796cbf;
-  --color-accent-700:#5d5294;--color-accent-800:#423a6a;--color-accent-900:#2b2741;
+  /* Fondos (iOS: systemGroupedBackground → secondary → tertiary) */
+  --color-bg:light-dark(#F2F2F7,#000000);
+  --color-surface:light-dark(#FFFFFF,#1C1C1E);
+  --color-surface-2:light-dark(#F2F2F7,#2C2C2E);
+  --color-sidebar:light-dark(#EBEBF0,#121214);
+  /* Material de barras fijas: casi opaco (el desenfoque en barras fijas
+     daba tirones en iOS, ver v2.2.0) */
+  --color-material:light-dark(rgb(249 249 249 / .94),rgb(22 22 24 / .94));
+  --color-text:light-dark(#000000,#FFFFFF);
+  --color-divider:light-dark(rgb(60 60 67 / .22),rgb(84 84 88 / .6));
+  --color-fill:light-dark(rgb(118 118 128 / .12),rgb(118 118 128 / .24));
+  --color-fill-strong:light-dark(rgb(118 118 128 / .2),rgb(118 118 128 / .36));
 
-  --font-heading:"Inter",system-ui,sans-serif;
-  --font-heading-weight:500;
-  --font-body:"Inter",system-ui,sans-serif;
+  /* Escala de grises semántica (100 = más contraste). 100–500 son aptos para
+     texto (≥ 4.5:1 sobre fondo y tarjeta); 600 solo decorativo */
+  --color-neutral-100:light-dark(#1C1C1E,#F2F2F7);
+  --color-neutral-200:light-dark(#2C2C2E,#E5E5EA);
+  --color-neutral-300:light-dark(#3A3A3C,#D1D1D6);
+  --color-neutral-400:light-dark(#48484A,#AEAEB2);
+  --color-neutral-500:light-dark(#636366,#98989D);
+  --color-neutral-600:light-dark(#8E8E93,#636366);
+  --color-neutral-700:light-dark(#AEAEB2,#48484A);
+  --color-neutral-800:light-dark(#D1D1D6,#3A3A3C);
+  --color-neutral-900:light-dark(#E5E5EA,#2C2C2E);
 
-  --space-1:2.8px;--space-2:5.6px;--space-3:8.4px;--space-4:11.2px;--space-6:16.8px;--space-8:22.4px;
-  --radius-sm:4px;--radius-md:8px;--radius-lg:14px;
+  /* Acento y su escala (100–300 = texto sobre fondos tintados; 700–900 =
+     fondos tintados). Se derivan del tinte, así cambiar el acento cambia todo */
+  --color-accent:light-dark(var(--tint-l),var(--tint-d));
+  --color-accent-fill:light-dark(var(--tint-fill-l),var(--tint-fill-d));
+  --color-on-accent:light-dark(var(--on-tint-l),var(--on-tint-d));
+  --color-accent-100:light-dark(color-mix(in srgb,var(--tint-l) 55%,#000),color-mix(in srgb,var(--tint-d) 18%,#fff));
+  --color-accent-200:light-dark(color-mix(in srgb,var(--tint-l) 70%,#000),color-mix(in srgb,var(--tint-d) 38%,#fff));
+  --color-accent-300:light-dark(color-mix(in srgb,var(--tint-l) 85%,#000),color-mix(in srgb,var(--tint-d) 62%,#fff));
+  --color-accent-400:var(--color-accent);
+  --color-accent-500:var(--color-accent);
+  --color-accent-600:var(--color-accent);
+  --color-accent-700:light-dark(color-mix(in srgb,var(--tint-l) 32%,#fff),color-mix(in srgb,var(--tint-d) 50%,#1C1C1E));
+  --color-accent-800:light-dark(color-mix(in srgb,var(--tint-l) 18%,#fff),color-mix(in srgb,var(--tint-d) 32%,#1C1C1E));
+  --color-accent-900:light-dark(color-mix(in srgb,var(--tint-l) 10%,#fff),color-mix(in srgb,var(--tint-d) 20%,#1C1C1E));
 
-  --shadow-sm:0 0 0 1px #3f424d;
-  --shadow-md:0 0 0 1px #595d6c, 0 6px 18px rgba(0,0,0,0.55);
-  --shadow-lg:0 0 0 1px #9397ab, 0 16px 40px rgba(0,0,0,0.65);
+  /* Estados (verde/rojo/gris/naranja del sistema, versiones legibles) */
+  --st-activo:light-dark(#1E7B34,#30D158);
+  --st-cerrado:light-dark(#D70015,#FF6961);
+  --st-proximo:light-dark(#8E8E93,#8E8E93);
+  --st-alerta:light-dark(#B25000,#FF9F0A);
+  --st-ok-fill:light-dark(#34C759,#30D158);     /* interruptor encendido */
 
-  /* Estados de período */
-  --st-cerrado:#c07b86;--st-activo:#7fae9c;--st-proximo:#75798c;
+  /* Tipografía del sistema: SF en Apple, Segoe en Windows, Roboto en Android */
+  --font-heading:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-heading-weight:600;
+  --font-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+
+  --space-1:.1875rem;--space-2:.375rem;--space-3:.5rem;--space-4:.75rem;--space-6:1rem;--space-8:1.5rem;
+  --radius-sm:6px;--radius-md:10px;--radius-lg:16px;
+
+  /* Sombras: en claro, sombra suave; en oscuro, un filo de luz (las sombras
+     no se ven sobre negro) */
+  --color-ring:light-dark(rgb(0 0 0 / .04),rgb(255 255 255 / .07));
+  --color-shadow:light-dark(rgb(0 0 0 / .08),rgb(0 0 0 / .5));
+  --shadow-sm:0 0 0 1px var(--color-ring),0 1px 2px var(--color-shadow);
+  --shadow-md:0 0 0 1px var(--color-ring),0 8px 24px var(--color-shadow);
+  --shadow-lg:0 0 0 1px var(--color-ring),0 20px 48px var(--color-shadow);
+
+  /* Tamaño mínimo de toque: 24 px con ratón, 44 pt en pantallas táctiles */
+  --target:24px;
 }
+@media (pointer:coarse){ :root{ --target:44px } }
 
 *,*::before,*::after{box-sizing:border-box}
-html,body{background:var(--color-bg);margin:0}
+html{background:var(--color-bg);accent-color:var(--color-accent);
+  /* Que lo enfocado no quede tapado por la barra inferior del móvil */
+  scroll-padding-bottom:calc(4.5rem + env(safe-area-inset-bottom,0px))}
+html,body{margin:0}
 body{
-  color:var(--color-text);font-family:var(--font-body);
-  font-size:15px;line-height:1.55;font-weight:400;
+  background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);
+  line-height:1.47;font-weight:400;overflow-wrap:break-word;
   -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;
+  font-synthesis-weight:none;
 }
+/* Escala tipográfica de Apple (Large Title 34 · Title 28/22/20 · Headline 17) en rem:
+   todo crece con el tamaño de texto del sistema (<meta name="text-scale">) */
 h1,h2,h3,h4,h5,h6{
   font-family:var(--font-heading);font-weight:var(--font-heading-weight);
-  line-height:1.12;letter-spacing:-0.015em;margin:0 0 var(--space-2);
+  line-height:1.15;letter-spacing:-0.01em;margin:0 0 var(--space-2);text-wrap:balance;
 }
-h1{font-size:42px}h2{font-size:32px}h3{font-size:25px}h4{font-size:20px}h5{font-size:16px}
-h6{font-size:13px;letter-spacing:0.08em;text-transform:uppercase}
-p{margin:0 0 var(--space-3)}
+h1{font-size:2.125rem;font-weight:700;letter-spacing:-0.022em}
+h2{font-size:1.75rem;font-weight:700}h3{font-size:1.375rem}h4{font-size:1.25rem}h5{font-size:1.0625rem}
+h6{font-size:.8125rem;letter-spacing:0.06em;text-transform:uppercase;color:var(--color-neutral-500)}
+p{margin:0 0 var(--space-3);text-wrap:pretty}
 a{color:var(--color-accent);text-underline-offset:3px}
-a:hover{color:var(--color-accent-300)}
+a:hover{text-decoration-thickness:2px}
 img{display:block;max-width:100%}
 :focus{outline:none}
-:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
-::selection{background:color-mix(in srgb, var(--color-accent) 30%, transparent)}
+/* Anillo de foco visible solo con teclado; el acento cumple 3:1 en ambos modos */
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+::selection{background:color-mix(in srgb, var(--color-accent) 28%, transparent)}
 
 /* Cifras monetarias — tabulares y sin partir el "$" */
 .num{font-variant-numeric:tabular-nums;font-feature-settings:'tnum';white-space:nowrap}
 
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:var(--color-neutral-800);border-radius:6px;border:3px solid transparent;background-clip:content-box}
+:root{scrollbar-color:var(--color-neutral-600) transparent}
 .hide-sb{scrollbar-width:none}
 .hide-sb::-webkit-scrollbar{display:none}
 
-/* ── BOTONES ───────────────────────────────────────────────────────── */
+/* ── BOTONES (HIG: relleno para la acción principal, gris para las demás,
+   simple para acciones de texto) ─────────────────────────────────────── */
 .btn{
-  display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  cursor:pointer;text-decoration:none;
-  font-family:var(--font-heading);font-weight:var(--font-heading-weight);
-  font-size:14px;line-height:1.2;color:var(--color-text);
-  background:transparent;border:1px solid transparent;
-  padding:var(--space-2) calc(var(--space-3) * 1.2);
-  border-radius:var(--radius-md);
+  display:inline-flex;align-items:center;justify-content:center;gap:.375rem;
+  cursor:pointer;text-decoration:none;user-select:none;
+  font-family:var(--font-body);font-weight:600;
+  font-size:.9375rem;line-height:1.2;color:var(--color-accent);
+  background:transparent;border:0;
+  min-block-size:max(2.25rem,var(--target));padding:.4375rem 1rem;
+  border-radius:999px;
+  transition:background-color 120ms ease,opacity 120ms ease,scale 120ms ease;
 }
-.btn:disabled{opacity:0.45;cursor:not-allowed}
-.btn-primary{color:var(--color-accent);border-color:var(--color-accent)}
-.btn-primary:hover:not(:disabled){background:color-mix(in srgb, var(--color-accent) 12%, transparent)}
-.btn-primary:active:not(:disabled){background:color-mix(in srgb, var(--color-accent) 22%, transparent)}
-.btn-secondary{border-color:var(--color-divider)}
-.btn-secondary:hover:not(:disabled){background:color-mix(in srgb, var(--color-text) 7%, transparent)}
-.btn-secondary:active:not(:disabled){background:color-mix(in srgb, var(--color-text) 14%, transparent)}
-.btn-ghost{color:var(--color-accent);padding-inline:var(--space-1)}
-.btn-ghost:hover:not(:disabled){background:color-mix(in srgb, var(--color-accent) 10%, transparent)}
-.btn-ghost:active:not(:disabled){background:color-mix(in srgb, var(--color-accent) 18%, transparent)}
-.btn-icon{width:36px;height:36px;padding:0}
-.btn-danger{color:var(--st-cerrado);border-color:var(--st-cerrado)}
-.btn-danger:hover:not(:disabled){background:color-mix(in srgb, #c07b86 12%, transparent)}
+.btn:disabled{opacity:0.4;cursor:not-allowed}
+.btn i{font-size:1.125em}
+.btn-primary{background:var(--color-accent-fill);color:var(--color-on-accent)}
+.btn-primary:hover:not(:disabled){background:color-mix(in srgb, var(--color-accent-fill) 88%, var(--color-text))}
+/* Texto un tono más claro (oscuro) / más profundo (claro): sobre filas internas #2C2C2E el acento puro quedaba en 3.8:1 */
+.btn-secondary{background:var(--color-fill);color:var(--color-accent-300)}
+.btn-secondary:hover:not(:disabled){background:var(--color-fill-strong)}
+.btn-ghost{padding-inline:.5rem}
+.btn-ghost:hover:not(:disabled){background:var(--color-fill)}
+.btn-icon{inline-size:max(2.25rem,var(--target));block-size:max(2.25rem,var(--target));padding:0;border-radius:50%}
+.btn-danger{background:color-mix(in srgb, var(--st-cerrado) 12%, transparent);color:var(--st-cerrado)}
+.btn-danger:hover:not(:disabled){background:color-mix(in srgb, var(--st-cerrado) 20%, transparent)}
 
-/* ── FORMULARIOS ───────────────────────────────────────────────────── */
+/* ── FORMULARIOS (campos rellenos, sin borde, como iOS) ─────────────── */
 .field > label{
-  display:block;font-size:12px;margin-bottom:5px;
-  color:color-mix(in srgb, var(--color-text) 70%, transparent);
+  display:block;font-size:.8125rem;font-weight:500;margin-bottom:.3125rem;
+  color:var(--color-neutral-500);
 }
 .input{
-  width:100%;min-height:36px;padding:6px 10px;font:inherit;
-  font-size:14px;color:var(--color-text);caret-color:var(--color-accent);
-  background:var(--color-surface);
-  border:1px solid var(--color-divider);border-radius:var(--radius-md);
+  width:100%;min-block-size:max(2.5rem,var(--target));padding:.5rem .75rem;font:inherit;
+  font-size:1rem;color:var(--color-text);caret-color:var(--color-accent);
+  background:var(--color-fill);
+  border:1px solid transparent;border-radius:var(--radius-md);
   -webkit-appearance:none;appearance:none;
+  transition:background-color 120ms ease,box-shadow 120ms ease;
 }
 select.input{
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239397ab' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:right 10px center;padding-right:28px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238E8E93' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right .75rem center;padding-right:2rem;
 }
-.input:hover{border-color:color-mix(in srgb, var(--color-text) 45%, transparent)}
-.input:focus-visible{border-color:var(--color-accent);outline-offset:0}
-.input::placeholder{color:var(--color-neutral-500)}
-input[type=date].input,input[type=month].input{color-scheme:dark}
+.input:hover{background-color:var(--color-fill-strong)}
+.input:focus-visible{outline:none;background-color:var(--color-surface);box-shadow:0 0 0 2px var(--color-accent),0 0 0 5px color-mix(in srgb, var(--color-accent) 22%, transparent)}
+.input::placeholder{color:var(--color-neutral-600)}
+/* Errores solo después de que el usuario interactúa con el campo */
+.input:user-invalid{box-shadow:0 0 0 2px var(--st-cerrado)}
 /* Total de una suma escrita en el campo (p. ej. 15.000+8.500) */
-.sum-preview{display:none;margin-top:4px;font-size:11px;font-weight:500;color:var(--color-accent);font-variant-numeric:tabular-nums}
+.sum-preview{display:none;margin-top:.25rem;font-size:.75rem;font-weight:600;color:var(--color-accent);font-variant-numeric:tabular-nums}
 
-/* ── SEGMENTADO ────────────────────────────────────────────────────── */
-.seg{display:inline-flex;overflow:hidden;border:1px solid var(--color-divider);border-radius:var(--radius-md)}
-.seg-opt{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;font-size:13px;cursor:pointer;background:none;border:0;color:inherit;font-family:inherit}
-.seg-opt + .seg-opt{border-left:1px solid var(--color-divider)}
-.seg-opt.on{color:var(--color-accent);box-shadow:inset 0 0 0 1px var(--color-accent)}
-.seg-opt:not(.on):hover{background:color-mix(in srgb, var(--color-text) 7%, transparent)}
+/* ── CONTROL SEGMENTADO (iOS) ──────────────────────────────────────── */
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--color-fill)}
+.seg-opt{display:inline-flex;align-items:center;justify-content:center;gap:.375rem;min-block-size:max(1.75rem,calc(var(--target) - 4px));padding:.3125rem .875rem;
+  font-size:.8125rem;font-weight:500;cursor:pointer;background:none;border:0;border-radius:7px;color:var(--color-text);font-family:inherit;
+  transition:background-color 160ms ease,box-shadow 160ms ease}
+.seg-opt.on{background:light-dark(#FFFFFF,#636366);font-weight:600;box-shadow:0 3px 8px rgb(0 0 0 / .12),0 0 0 .5px rgb(0 0 0 / .04)}
+.seg-opt:not(.on):hover{background:var(--color-fill)}
 
-/* ── TAGS ──────────────────────────────────────────────────────────── */
-.tag{display:inline-flex;align-items:center;font-size:11px;letter-spacing:0.02em;padding:3px 10px;border-radius:calc(var(--radius-md) * 0.75)}
+/* ── ETIQUETAS ─────────────────────────────────────────────────────── */
+.tag{display:inline-flex;align-items:center;gap:.25rem;font-size:.75rem;font-weight:600;padding:.1875rem .5625rem;border-radius:999px}
 .tag-accent{background:var(--color-accent-800);color:var(--color-accent-100)}
-.tag-neutral{background:var(--color-neutral-800);color:var(--color-neutral-100)}
-.tag-outline{border:1px solid var(--color-accent);color:var(--color-accent)}
+.tag-neutral{background:var(--color-fill);color:var(--color-neutral-300)}
+.tag-outline{box-shadow:inset 0 0 0 1px var(--color-accent);color:var(--color-accent)}
 
-/* ── TABLAS ────────────────────────────────────────────────────────── */
-.table{width:100%;border-collapse:collapse;font-size:14px}
+/* ── TABLAS (separadores con sangría, como las listas de iOS) ──────── */
+.table{width:100%;border-collapse:collapse;font-size:.9375rem}
 .table th{
-  text-align:left;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;
-  color:color-mix(in srgb, var(--color-text) 60%, transparent);
-  padding:var(--space-2);border-bottom:1px solid transparent;
+  text-align:left;font-size:.75rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;
+  color:var(--color-neutral-500);
+  padding:var(--space-3) var(--space-3);border-bottom:1px solid var(--color-divider);
 }
-.table td{padding:var(--space-2);border-bottom:1px solid transparent}
-.table thead tr{
-  background:linear-gradient(to right,transparent,var(--color-divider) 48px,
-    var(--color-divider) calc(100% - 48px),transparent) no-repeat bottom / 100% 1px;
-}
-.table tbody tr{
-  background:linear-gradient(to right,transparent,color-mix(in srgb, var(--color-text) 8%, transparent) 48px,
-    color-mix(in srgb, var(--color-text) 8%, transparent) calc(100% - 48px),transparent) no-repeat bottom / 100% 1px;
-}
-.table tbody tr:hover{
-  background:
-    linear-gradient(color-mix(in srgb, var(--color-text) 4%, transparent),color-mix(in srgb, var(--color-text) 4%, transparent)) no-repeat 0 0 / 100% 100%,
-    linear-gradient(to right,transparent,color-mix(in srgb, var(--color-text) 8%, transparent) 48px,
-      color-mix(in srgb, var(--color-text) 8%, transparent) calc(100% - 48px),transparent) no-repeat bottom / 100% 1px;
-}
+.table td{padding:var(--space-3);border-bottom:1px solid var(--color-divider)}
+.table tbody tr:last-child td{border-bottom:0}
+.table tbody tr:hover{background:color-mix(in srgb, var(--color-text) 3%, transparent)}
 
-/* ── DIÁLOGOS ──────────────────────────────────────────────────────── */
-.dialog-backdrop{
-  position:fixed;inset:0;display:grid;place-items:center;padding:var(--space-4);z-index:60;
-  background:color-mix(in srgb, var(--color-neutral-900) 50%, transparent);
+/* ── DIÁLOGOS: <dialog> nativo abierto con showModal() ─────────────────
+   El navegador da foco atrapado, Esc y gesto atrás, página inerte detrás y
+   capa superior (no hace falta z-index). En móvil se presentan como hoja
+   inferior, igual que las hojas de iOS. */
+dialog.dialog{
+  border:0;padding:1.25rem;margin:auto;
+  inline-size:min(var(--dlg-w,28rem),calc(100% - 2rem));max-block-size:calc(100dvh - 2rem);overflow:auto;
+  color:var(--color-text);background:var(--color-surface);
+  border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);
 }
-.dialog{
-  width:min(440px,100%);display:flex;flex-direction:column;gap:var(--space-3);
-  padding:var(--space-4);border-radius:var(--radius-lg);
-  background:var(--color-surface);box-shadow:var(--shadow-lg);
+dialog.dialog[open]{display:flex;flex-direction:column;gap:var(--space-4)}
+dialog.dialog:modal{overscroll-behavior:contain}
+dialog.dialog::backdrop{background:rgb(0 0 0 / .4);overflow:hidden;overscroll-behavior:contain}
+.dialog-title{font-family:var(--font-heading);font-weight:600;font-size:1.25rem;margin:0;text-wrap:balance}
+.dialog-body{font-size:.9375rem;color:var(--color-neutral-400)}
+.dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-2)}
+@media (max-width:720px){
+  dialog.dialog{
+    margin:auto 0 0;inline-size:100%;max-inline-size:100%;max-block-size:92dvh;
+    border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom:calc(1.25rem + env(safe-area-inset-bottom,0px));
+  }
+  /* Asa de la hoja */
+  dialog.dialog::before{content:"";align-self:center;inline-size:2.25rem;block-size:5px;border-radius:3px;background:var(--color-neutral-700);margin:-.5rem 0 -.25rem}
+  .dialog-actions{flex-direction:column-reverse}
+  .dialog-actions .btn{inline-size:100%}
 }
-.dialog-title{font-family:var(--font-heading);font-weight:var(--font-heading-weight);font-size:20px}
-.dialog-body{font-size:14px;opacity:0.85}
-.dialog-actions{display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:var(--space-2)}
 
 /* ══════════════════════════════════════════════════════════════════════
    APP — shell, paneles y piezas propias
    ══════════════════════════════════════════════════════════════════════ */
-.shell{display:flex;min-height:100vh;background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);font-size:15px}
+.shell{display:flex;min-height:100vh;min-height:100dvh;background:var(--color-bg);color:var(--color-text);font-family:var(--font-body)}
 
 /* ── SIDEBAR ───────────────────────────────────────────────────────── */
 .sb{
   width:216px;flex:none;position:sticky;top:0;height:100vh;
   display:flex;flex-direction:column;gap:18px;padding:18px 12px;
-  background:linear-gradient(180deg,#1b1d2c,#161826 220px);
+  background:var(--color-sidebar);box-shadow:1px 0 0 var(--color-divider);
   transition:width 220ms cubic-bezier(.4,0,.2,1);
 }
 /* ── Barra lateral plegada (solo escritorio): rail de iconos ───────── */
@@ -218,33 +293,31 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   box-shadow:var(--shadow-sm);
   transition:background 140ms,color 140ms,border-color 140ms;
 }
-.sb-toggle:hover{background:var(--color-accent);color:#fff;border-color:var(--color-accent)}
+.sb-toggle:hover{background:var(--color-accent-fill);color:var(--color-on-accent);border-color:transparent}
 .sb-toggle:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
-.sb-toggle i{font-size:17px;transition:transform 220ms cubic-bezier(.4,0,.2,1)}
+.sb-toggle i{font-size:1.0625rem;transition:transform 220ms cubic-bezier(.4,0,.2,1)}
 .sb.collapsed .sb-toggle i{transform:rotate(180deg)}
 .sb-brand{display:flex;align-items:center;gap:10px;padding:0 8px}
 .sb-brand img{width:36px;height:36px;border-radius:10px}
 .sb-brand-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
-.sb-brand-name{font-family:var(--font-heading);font-weight:500;font-size:15px}
-.sb-brand-sub{font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-500)}
+.sb-brand-name{font-family:var(--font-heading);font-weight:500;font-size:0.9375rem}
+.sb-brand-sub{font-size:0.6875rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-500)}
 .sb-nav{display:flex;flex-direction:column;gap:1px}
 .sb-item{
-  display:flex;align-items:center;gap:10px;padding:7px 10px;border:0;border-radius:8px;
-  background:transparent;color:var(--color-neutral-300);font:inherit;font-size:13.5px;
+  display:flex;align-items:center;gap:10px;padding:7px 10px;border:0;border-radius:8px;min-block-size:max(2.125rem,var(--target));
+  background:transparent;color:var(--color-neutral-300);font:inherit;font-size:0.8438rem;
   text-align:left;cursor:pointer;width:100%;
 }
-.sb-item i{font-size:17px;flex:none}
+.sb-item i{font-size:1.0625rem;flex:none}
 .sb-item:hover{background:color-mix(in srgb, var(--color-text) 6%, transparent)}
-.sb-item.active{
-  background:color-mix(in srgb, var(--color-accent) 14%, transparent);
-  color:var(--color-accent-200);box-shadow:inset 2px 0 0 var(--color-accent);
-}
+/* Selección de barra lateral al estilo macOS: relleno tintado y redondeado */
+.sb-item.active{background:var(--color-accent-800);color:var(--color-accent-100);font-weight:600}
 .sb-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
 .sb-bal{padding:10px;border-radius:8px;background:var(--color-surface);box-shadow:var(--shadow-sm)}
-.sb-bal-lbl{font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-accent)}
+.sb-bal-lbl{font-size:0.6875rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-accent)}
 .sb-user{display:flex;align-items:center;gap:8px;padding:6px 8px}
-.sb-avatar{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--color-accent-800);color:var(--color-accent-100);font-size:11px;flex:none;object-fit:cover}
-.sb-sync{display:flex;align-items:center;gap:7px;padding:0 8px 4px;font-size:11px;color:var(--color-neutral-500)}
+.sb-avatar{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--color-accent-800);color:var(--color-accent-100);font-size:0.6875rem;flex:none;object-fit:cover}
+.sb-sync{display:flex;align-items:center;gap:7px;padding:0 8px 4px;font-size:0.6875rem;color:var(--color-neutral-500)}
 .sync-dot{width:7px;height:7px;border-radius:50%;background:var(--color-accent);box-shadow:0 0 8px var(--color-accent);flex:none}
 .sync-dot.err{background:var(--st-cerrado);box-shadow:0 0 8px var(--st-cerrado)}
 .sync-dot.syncing{background:var(--color-neutral-500);box-shadow:none}
@@ -253,49 +326,51 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .topbar{
   position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
-  padding:12px 28px;background:color-mix(in srgb, #161826 82%, transparent);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  padding:max(12px,env(safe-area-inset-top,0px)) 28px 12px;background:var(--color-material);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
   box-shadow:0 1px 0 var(--color-divider);
 }
 .pad{display:flex;flex-direction:column;gap:16px;padding:20px 28px 48px}
 .panel{display:none}
 .panel.on{display:block}
-.page-kicker{font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-accent)}
-.page-lead{max-width:620px;color:var(--color-neutral-400);font-size:13.5px;margin:0}
+.page-kicker{font-size:.75rem;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--color-accent)}
+.page-lead{max-width:620px;color:var(--color-neutral-400);font-size:0.8438rem;margin:0}
 
 /* ── CARDS / SECCIONES ─────────────────────────────────────────────── */
-.sec{padding:16px 18px;border-radius:10px;background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.sec{padding:16px 18px;border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
 /* Secciones plegables (captura de datos) */
 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit;text-align:left}
 .sec-head h4{margin:0;min-width:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 /* nowrap para que el resumen ("$ 3.200.000") no se parta entre líneas */
-.sec-head .sec-hint{font-size:11px;color:var(--color-neutral-500);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.sec-chevron{flex:none;color:var(--color-neutral-500);font-size:16px;transition:transform 200ms}
+.sec-head .sec-hint{font-size:0.6875rem;color:var(--color-neutral-500);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sec-chevron{flex:none;color:var(--color-neutral-500);font-size:1rem;transition:transform 200ms}
 .sec.collapsed .sec-chevron{transform:rotate(-90deg)}
 .sec.collapsed .sec-content{display:none}
 .sec-content{margin-top:12px}
-.sec-flush{border-radius:10px;background:var(--color-surface);box-shadow:var(--shadow-sm);overflow:hidden}
-.stat{padding:14px 16px;border-radius:10px;background:var(--color-surface);box-shadow:var(--shadow-sm)}
-.stat-lbl{display:flex;align-items:center;gap:7px;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-500)}
-.stat-val{font-family:var(--font-heading);font-size:24px;letter-spacing:-0.02em;margin-top:8px}
+.sec-flush{border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm);overflow:hidden}
+.stat{padding:14px 16px;border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.stat-lbl{display:flex;align-items:center;gap:7px;font-size:.75rem;font-weight:500;letter-spacing:0.04em;text-transform:uppercase;color:var(--color-neutral-500)}
+.stat-val{font-family:var(--font-heading);font-weight:600;font-size:1.5rem;letter-spacing:-0.02em;margin-top:8px}
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:16px;align-items:stretch}
-.hero-l{padding:20px 22px;border-radius:12px;background:linear-gradient(135deg,#232532,#1b1d2c 70%);box-shadow:var(--shadow-sm);display:flex;flex-direction:column;justify-content:center}
-.hero-num{font-family:var(--font-heading);font-weight:500;font-size:52px;letter-spacing:-0.03em;line-height:1.05;margin:8px 0 10px}
-.hero-r{padding:18px 20px;border-radius:12px;background:var(--color-surface);box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:12px;justify-content:center}
+.hero-l{padding:20px 22px;border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm);display:flex;flex-direction:column;justify-content:center}
+.hero-num{font-family:var(--font-heading);font-weight:700;font-size:clamp(2.25rem,1.5rem + 2.5vw,3.25rem);letter-spacing:-0.03em;line-height:1.05;margin:8px 0 10px}
+.hero-r{padding:18px 20px;border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:12px;justify-content:center}
 .bar-track{height:8px;border-radius:4px;background:var(--color-neutral-900);overflow:hidden}
 .bar-fill{height:100%;transition:width 300ms}
 
 /* ── SELECTOR DE PERÍODO ───────────────────────────────────────────── */
-.period-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.period-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 12px;border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
 .mo-chip{
-  flex:none;display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:7px;
+  flex:none;display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;min-block-size:max(2rem,var(--target));
   border:1px solid transparent;background:transparent;color:var(--color-neutral-300);
-  font:inherit;font-size:12.5px;cursor:pointer;
+  font:inherit;font-size:0.7813rem;cursor:pointer;
 }
-.mo-chip.sel{border-color:var(--color-accent);background:color-mix(in srgb, var(--color-accent) 16%, transparent);color:var(--color-accent-200)}
+.mo-chip.sel{background:var(--color-accent-fill);color:var(--color-on-accent);font-weight:600}
+.mo-chip.sel .dot{box-shadow:0 0 0 1.5px var(--color-on-accent)}
+.mo-chip:not(.sel):hover{background:var(--color-fill)}
 /* Los 12 meses necesitan ~780px. Con flex:1 la fila se encogía a ~670px junto
    al selector Q1/Q2 y escondía Oct–Dic (justo el mes en curso). Con esta base
    el selector baja a su propia línea cuando no caben ambos. */
@@ -303,7 +378,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 /* El bloque Q1/Q2 + leyenda debe poder encoger y envolver: con flex:none
    medía 370px dentro de 328px y la leyenda se salía del cuadro en móvil */
 .period-q{display:flex;align-items:center;gap:12px;flex:0 1 auto;flex-wrap:wrap;min-width:0}
-.period-legend{display:flex;gap:10px;flex-wrap:wrap;min-width:0;font-size:11px;color:var(--color-neutral-500)}
+.period-legend{display:flex;gap:10px;flex-wrap:wrap;min-width:0;font-size:0.6875rem;color:var(--color-neutral-500)}
 .period-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 @media(max-width:720px){
   .period-q{flex:1 1 100%}
@@ -313,18 +388,18 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 .dot{width:7px;height:7px;border-radius:50%;flex:none;display:inline-block}
 
 /* ── PAY BAR / BANNERS ─────────────────────────────────────────────── */
-.paybar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 16px;border-radius:10px;background:linear-gradient(120deg,#232532,#1b1d2c 72%);box-shadow:var(--shadow-sm)}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--color-bg);font-size:12px;color:var(--color-neutral-300)}
+.paybar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 16px;border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--color-surface-2);font-size:0.75rem;color:var(--color-neutral-300)}
 .banner-accent.banner-deficit{background:color-mix(in srgb, var(--st-cerrado) 16%, var(--color-surface));color:var(--color-neutral-100)}
-.banner-accent.banner-deficit strong{color:#e3a9b1}
-.banner-accent{display:flex;align-items:center;gap:9px;padding:10px 14px;border-radius:9px;background:var(--color-accent-900);color:var(--color-accent-200);font-size:12.5px}
-.chip-insight{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:var(--color-surface);font-size:12px;color:var(--color-neutral-300)}
-.chip-fav{display:inline-flex;align-items:center;gap:7px;padding:5px 10px 5px 12px;border-radius:999px;border:1px solid var(--color-divider);background:var(--color-bg);color:var(--color-neutral-300);font:inherit;font-size:11.5px;cursor:pointer}
+.banner-accent.banner-deficit strong{color:var(--st-cerrado)}
+.banner-accent{display:flex;align-items:center;gap:9px;padding:10px 14px;border-radius:var(--radius-md);background:var(--color-accent-900);color:var(--color-accent-200);font-size:0.7813rem}
+.chip-insight{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:var(--color-surface);font-size:0.75rem;color:var(--color-neutral-300)}
+.chip-fav{display:inline-flex;align-items:center;gap:7px;padding:5px 10px 5px 12px;border-radius:999px;border:1px solid transparent;background:var(--color-fill);color:var(--color-neutral-300);font:inherit;font-size:0.7188rem;cursor:pointer;min-block-size:max(1.75rem,var(--target))}
 .chip-fav:hover{border-color:var(--color-accent);color:var(--color-accent)}
-.chip-fav-add{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:1px dashed var(--color-neutral-700);background:transparent;color:var(--color-neutral-500);font:inherit;font-size:11.5px;cursor:pointer}
-.chip-cat{flex:none;padding:4px 11px;border-radius:999px;border:1px solid var(--color-divider);background:transparent;color:var(--color-neutral-400);font:inherit;font-size:11.5px;cursor:pointer}
-.chip-cat.on{border-color:var(--color-accent);background:color-mix(in srgb, var(--color-accent) 14%, transparent);color:var(--color-accent-200)}
-.cat-pill{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border-radius:999px;background:var(--color-bg);font-size:11.5px;color:var(--color-neutral-300)}
+.chip-fav-add{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:1px dashed var(--color-neutral-700);background:transparent;color:var(--color-neutral-500);font:inherit;font-size:0.7188rem;cursor:pointer}
+.chip-cat{flex:none;padding:4px 11px;border-radius:999px;border:1px solid transparent;background:var(--color-fill);min-block-size:max(1.75rem,var(--target));color:var(--color-neutral-400);font:inherit;font-size:0.7188rem;cursor:pointer}
+.chip-cat.on{background:var(--color-accent-fill);color:var(--color-on-accent);font-weight:600}
+.cat-pill{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border-radius:999px;background:var(--color-fill);font-size:0.7188rem;color:var(--color-neutral-300)}
 
 /* ── FORM DE GASTO ─────────────────────────────────────────────────── */
 .expense-grid{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,140px) minmax(0,170px) minmax(0,140px);gap:10px;align-items:flex-end}
@@ -332,27 +407,28 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 /* align-items:start — si no, el grid estira la sección plegada a la altura
    de la otra y deja una tarjeta vacía */
 .income-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px;align-items:start}
-.row-mini{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 11px;border-radius:7px;background:var(--color-bg);font-size:12.5px}
+.row-mini{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 11px;border-radius:var(--radius-md);background:var(--color-surface-2);font-size:0.7813rem}
 
 /* ── SWITCH (categorías) ───────────────────────────────────────────── */
-.switch{width:38px;height:21px;border-radius:21px;border:0;cursor:pointer;position:relative;flex:none;background:var(--color-neutral-800)}
-.switch.on{background:var(--color-accent)}
-.switch span{position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--color-neutral-100);transition:left 150ms}
-.switch.on span{left:19px}
+.switch{width:51px;height:31px;border-radius:31px;border:0;cursor:pointer;position:relative;flex:none;background:var(--color-fill-strong);transition:background-color 200ms ease}
+.switch.on{background:var(--st-ok-fill)}
+.switch span{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#FFFFFF;box-shadow:0 3px 8px rgb(0 0 0 / .15),0 3px 1px rgb(0 0 0 / .06);transition:translate 200ms cubic-bezier(.3,.7,.4,1.2)}
+.switch.on span{translate:20px 0}
 .cat-row{display:flex;align-items:center;gap:12px;padding:10px 18px;box-shadow:inset 0 1px 0 var(--color-divider)}
 
 /* ── DASH / CATEGORÍAS ─────────────────────────────────────────────── */
-.catrow{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 130px 62px;gap:14px;align-items:center;font-size:13px}
+.catrow{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 130px 62px;gap:14px;align-items:center;font-size:0.8125rem}
 .donutgrid{display:grid;grid-template-columns:170px minmax(0,1fr);gap:22px;align-items:center}
 .yearbars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;align-items:end;height:180px}
 /* Las barras se encogen con el contenedor: con ancho fijo de 9px las 12
    parejas desbordaban en pantallas de ≤360px y obligaban a scroll lateral */
 .yb-pair{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:3px;width:100%;min-width:0}
 .yb-bar{flex:1;min-width:0;max-width:9px;border-radius:2px}
-.insight-line{padding:11px 14px;border-radius:8px;background:var(--color-bg);box-shadow:inset 3px 0 0 var(--color-accent);font-size:12.5px;color:var(--color-neutral-300)}
-.action-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;border-radius:9px;background:var(--color-bg);box-shadow:inset 0 0 0 1px var(--color-divider)}
-.accent-opt{display:flex;align-items:center;gap:9px;padding:8px 14px 8px 10px;border-radius:999px;border:1px solid var(--color-divider);background:var(--color-bg);color:var(--color-neutral-400);font:inherit;font-size:12.5px;cursor:pointer}
-.accent-opt.on{border-color:var(--color-accent);background:color-mix(in srgb, var(--color-accent) 14%, transparent);color:var(--color-accent-200)}
+.insight-line{padding:11px 14px;border-radius:var(--radius-md);background:var(--color-surface-2);box-shadow:inset 3px 0 0 var(--color-accent);font-size:0.7813rem;color:var(--color-neutral-300)}
+.action-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;border-radius:var(--radius-md);background:var(--color-surface-2)}
+.accent-opt{display:flex;align-items:center;gap:9px;padding:8px 14px 8px 10px;border-radius:999px;border:1px solid transparent;background:var(--color-fill);min-block-size:max(2.25rem,var(--target));color:var(--color-neutral-400);font:inherit;font-size:0.7813rem;cursor:pointer}
+.accent-muestra{inline-size:16px;block-size:16px;border-radius:50%;background:light-dark(var(--m-l),var(--m-d));flex:none}
+.accent-opt.on{background:var(--color-accent-800);color:var(--color-accent-100);box-shadow:inset 0 0 0 2px var(--color-accent);font-weight:600}
 
 /* ══════════════════════════════════════════════════════════════════════
    ANIMACIONES
@@ -365,6 +441,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 @keyframes gq-pop{from{opacity:0;transform:scale(.96) translate3d(0,6px,0)}to{opacity:1;transform:none}}
 @keyframes gq-toast{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes gq-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes gq-sheet{from{transform:translate3d(0,100%,0)}to{transform:none}}
 @keyframes gq-draw{from{stroke-dasharray:0 var(--circ)}to{stroke-dasharray:var(--len) var(--rest)}}
 
 @media (prefers-reduced-motion: no-preference){
@@ -386,8 +463,8 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   .anim-in .donut-arc{animation:gq-draw 760ms cubic-bezier(.22,.61,.36,1) both}
 
   /* Diálogos y toast: siempre, porque aparecen bajo demanda */
-  .dialog-backdrop{animation:gq-fade 160ms ease-out both}
-  .dialog-backdrop .dialog{animation:gq-pop 220ms cubic-bezier(.22,.61,.36,1) both}
+  dialog.dialog[open]{animation:gq-pop 240ms cubic-bezier(.22,.61,.36,1) both}
+  dialog.dialog[open]::backdrop{animation:gq-fade 200ms ease-out both}
   .toast{animation:gq-toast 240ms cubic-bezier(.22,.61,.36,1) both}
 
   /* Realimentación al pulsar */
@@ -398,19 +475,27 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   .sb-item,.bnav button{transition:background 140ms ease,color 140ms ease}
 }
 
-/* ── TOAST ─────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) and (max-width:720px){
+  dialog.dialog[open]{animation:gq-sheet 320ms cubic-bezier(.32,.72,0,1) both}
+}
+
+/* ── TOAST ─────────────────────────────────────────────────────────────
+   Es un popover="manual": vive en la capa superior, así se ve también encima
+   de un diálogo modal abierto (antes quedaba tapado detrás). */
 .toast{
-  position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:80;
-  display:flex;align-items:center;gap:10px;padding:9px 12px 9px 18px;border-radius:999px;
-  background:var(--color-surface);box-shadow:var(--shadow-md);font-size:12.5px;max-width:92vw;
+  position:fixed;inset:auto auto 22px 50%;margin:0;transform:translateX(-50%);z-index:80;
+  display:flex;align-items:center;gap:10px;padding:10px 12px 10px 18px;border:0;border-radius:999px;
+  color:var(--color-text);background:var(--color-material);box-shadow:var(--shadow-md);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  font-size:.875rem;font-weight:500;max-width:min(92vw,32rem);overflow:visible;
 }
 
 /* ── BOTTOM NAV (móvil) ────────────────────────────────────────────── */
 .bnav{
   display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;justify-content:space-around;
-  padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));
-  background:color-mix(in srgb, #161826 94%, transparent);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  padding:4px max(4px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));
+  background:var(--color-material);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
   box-shadow:0 -1px 0 var(--color-divider);
 }
 
@@ -419,15 +504,16 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 @media(max-width:1080px){
   .topbar,.bnav{
     backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
-    background:#161826!important;
+    background:light-dark(#F9F9F9,#161618)!important;
   }
 }
 .bnav button{
-  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;
-  border:0;background:none;cursor:pointer;font:inherit;font-size:10.5px;
-  letter-spacing:0.06em;text-transform:uppercase;color:var(--color-neutral-500);
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;
+  min-block-size:max(3.0625rem,var(--target));
+  border:0;background:none;cursor:pointer;font:inherit;font-size:.6875rem;font-weight:500;
+  color:var(--color-neutral-500);
 }
-.bnav button i{font-size:18px}
+.bnav button i{font-size:1.5rem}
 .bnav button.active{color:var(--color-accent)}
 
 /* ── LOGIN ─────────────────────────────────────────────────────────── */
@@ -435,12 +521,12 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 .login-card{background:var(--color-surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-md);padding:36px 28px;max-width:380px;width:100%;text-align:center}
 .btn-google{
   display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px;
-  border-radius:var(--radius-md);border:1px solid var(--color-divider);background:var(--color-bg);
-  color:var(--color-text);font:inherit;font-size:14px;cursor:pointer;
+  border-radius:999px;border:0;background:var(--color-fill);min-block-size:max(2.75rem,var(--target));
+  color:var(--color-text);font:inherit;font-size:1rem;font-weight:600;cursor:pointer;
 }
-.btn-google:hover{border-color:var(--color-accent)}
+.btn-google:hover{background:var(--color-fill-strong)}
 #app-screen{display:none}
-.empty{padding:34px;text-align:center;color:var(--color-neutral-500);font-size:13px}
+.empty{padding:34px;text-align:center;color:var(--color-neutral-500);font-size:0.8125rem}
 
 /* ── RESPONSIVE ────────────────────────────────────────────────────── */
 @media(max-width:1080px){
@@ -454,24 +540,22 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   .catrow{grid-template-columns:minmax(0,1fr) 90px 56px!important}
   .catrow > *:nth-child(2){display:none}
   .pad,.topbar{padding-left:16px!important;padding-right:16px!important}
-  .hero-num{font-size:40px!important}
   .yearbars{gap:4px}
 }
 @media(max-width:620px){
   .grid4,.grid3,.expense-grid,.prest-grid{grid-template-columns:minmax(0,1fr)!important}
-  .hero-num{font-size:32px!important}
-  h1{font-size:30px}
+  h1{font-size:1.75rem}
   .topbar{padding-top:10px;padding-bottom:10px}
   .yearbars{gap:4px}
 }
 /* iOS hace zoom a toda la página al enfocar un campo con letra < 16px, y al
    salir queda desencuadrada. En pantallas táctiles los campos van a 16px. */
-@media (pointer:coarse){ .input{font-size:16px} }
+@media (pointer:coarse){ .input{font-size:1rem} }
 /* En móvil el toast salía a 22px del borde, encima de la barra inferior
    (≈60px) y tapaba sus botones */
 @media(max-width:1080px){ .toast{bottom:calc(78px + env(safe-area-inset-bottom,0px))} }
 /* Título más corto en móvil para que título + resumen quepan en una línea */
-@media(max-width:720px){ .sec-head h4{font-size:15px} }
+@media(max-width:720px){ .sec-head h4{font-size:0.9375rem} }
 
 /* Movimientos como tarjetas en móvil — la tabla medía 572px dentro de un
    contenedor de ~328px y obligaba a desplazarse lateralmente */
@@ -487,10 +571,10 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   .items-tbl .td-ref,.items-tbl .td-date{display:none}
   .items-tbl .td-desc{grid-area:desc;min-width:0}
   .items-tbl .td-cat{grid-area:meta;min-width:0}
-  .items-tbl .td-amt{grid-area:amt;text-align:right;font-weight:600;font-size:13.5px}
+  .items-tbl .td-amt{grid-area:amt;text-align:right;font-weight:600;font-size:0.8438rem}
   .items-tbl .td-act{grid-area:act;padding-right:0!important;display:flex;gap:2px}
   .items-tbl .td-act .btn-icon{width:32px;height:32px}
-  .td-meta-mob{display:block;font-size:10.5px;color:var(--color-neutral-500);margin-top:2px}
+  .td-meta-mob{display:block;font-size:0.6875rem;color:var(--color-neutral-500);margin-top:2px}
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -501,53 +585,52 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
    ══════════════════════════════════════════════════════════════════════ */
 .plan-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .plan-acciones{display:flex;gap:8px;flex-wrap:wrap}
-.plan-leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--color-neutral-500)}
+.plan-leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:0.7188rem;color:var(--color-neutral-500)}
 .plan-leyenda span{display:inline-flex;align-items:center;gap:5px}
 .plan-ancla-dot{width:7px;height:7px;border-radius:50%;background:var(--st-activo);display:inline-block;margin-right:6px;flex:none;vertical-align:1px}
 .plan-scroll{overflow:auto;max-height:calc(100vh - 250px);max-height:calc(100dvh - 250px)}
-.plan-tbl{border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%}
+.plan-tbl{border-collapse:separate;border-spacing:0;font-size:0.8125rem;width:max-content;min-width:100%}
 .plan-tbl th,.plan-tbl td{padding:9px 12px;white-space:nowrap;text-align:left;border-bottom:1px solid color-mix(in srgb, var(--color-text) 7%, transparent)}
 /* Cifras centradas en su columna: en pantallas anchas el título y el monto
    quedaban en extremos distintos y no se leían juntos */
 .plan-tbl .num{text-align:center;font-variant-numeric:tabular-nums}
 /* Los nombres de concepto parten en dos líneas en vez de cortarse */
-.plan-tbl thead th{position:sticky;top:0;z-index:2;background:var(--color-surface);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-400);font-weight:500;white-space:normal;min-width:92px;max-width:130px;line-height:1.3;vertical-align:bottom;border-bottom-color:var(--color-divider)}
+.plan-tbl thead th{position:sticky;top:0;z-index:2;background:var(--color-surface);font-size:0.6875rem;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-400);font-weight:500;white-space:normal;min-width:92px;max-width:130px;line-height:1.3;vertical-align:bottom;border-bottom-color:var(--color-divider)}
 .plan-tbl thead .plan-per{min-width:0}
 .plan-tbl .plan-per{position:sticky;left:0;z-index:1;background:var(--color-surface);font-weight:500;cursor:pointer;box-shadow:1px 0 0 var(--color-divider)}
 .plan-tbl thead .plan-per,.plan-tbl tfoot .plan-per{z-index:3}
-.plan-tbl tfoot th,.plan-tbl tfoot td{position:sticky;bottom:0;z-index:2;background:#1b1d2c;font-weight:600;border-top:1px solid var(--color-divider);border-bottom:0}
-.plan-tbl .plan-qh{white-space:normal;min-width:240px;max-width:360px;font-size:12px;color:var(--color-neutral-300);line-height:1.45}
+.plan-tbl tfoot th,.plan-tbl tfoot td{position:sticky;bottom:0;z-index:2;background:var(--color-surface-2);font-weight:600;border-top:1px solid var(--color-divider);border-bottom:0}
+.plan-tbl .plan-qh{white-space:normal;min-width:240px;max-width:360px;font-size:0.75rem;color:var(--color-neutral-300);line-height:1.45}
 .plan-tbl thead .plan-qh{white-space:nowrap}
 .plan-qh-fila{display:none}
 .plan-celda,.plan-ing[data-accion]{cursor:pointer}
 .plan-celda:hover,.plan-ing[data-accion]:hover,.plan-per:hover{background:color-mix(in srgb, var(--color-accent) 12%, var(--color-surface))}
 .plan-vacia{min-width:70px}
 .plan-vacia:hover::after{content:'+';color:var(--color-neutral-400)}
-.plan-celda i{margin-right:5px;font-size:13px;vertical-align:-1px}
+.plan-celda i{margin-right:5px;font-size:0.8125rem;vertical-align:-1px}
 .plan-pagado{color:var(--st-activo)}
 .plan-vencido{color:var(--st-cerrado);background:color-mix(in srgb, var(--st-cerrado) 10%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--st-cerrado) 45%, transparent)}
-.plan-de{font-size:10.5px;color:var(--color-neutral-500);margin-left:4px;font-weight:400;text-transform:none;letter-spacing:0}
-.plan-exced{color:#c79a6a}
+.plan-de{font-size:0.6875rem;color:var(--color-neutral-500);margin-left:4px;font-weight:400;text-transform:none;letter-spacing:0}
+.plan-exced{color:var(--st-alerta)}
 .plan-tot{color:var(--color-neutral-300)}
 .plan-proy{font-weight:600}
 .plan-neg{color:var(--st-cerrado)}
-.plan-nada{color:var(--color-neutral-600)}
+.plan-nada{color:var(--color-neutral-500)}
 .plan-ok{color:var(--st-activo)}
 .plan-qh-venc{color:var(--st-cerrado)}
 .plan-sep{color:var(--color-neutral-600)}
 .plan-tbl tr.plan-ancla > *{background:color-mix(in srgb, var(--st-activo) 7%, var(--color-surface))}
 .plan-ing em{color:var(--color-accent-300)}
 .plan-per-venc{color:var(--st-cerrado);margin-left:6px}
-.plan-nota{font-size:11.5px;color:var(--color-neutral-500);margin:0}
+.plan-nota{font-size:0.7188rem;color:var(--color-neutral-500);margin:0}
 .plan-vacio .btn{white-space:nowrap}
 /* Diálogos */
-#confirm-modal{z-index:70}          /* encima de un diálogo de planeación abierto */
-.plan-dialog{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto}
+dialog.plan-dialog{--dlg-w:35rem}
 .plan-lista{display:flex;flex-direction:column;gap:6px}
-.plan-pago,.plan-concepto{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:var(--color-bg);font-size:13px}
+.plan-pago,.plan-concepto{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--radius-md);background:var(--color-surface-2);font-size:0.8125rem}
 .plan-pago-txt,.plan-concepto-txt{flex:1;min-width:0}
 .plan-pago-txt > div:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plan-pago-sub{font-size:11.5px;color:var(--color-neutral-500);margin-top:2px}
+.plan-pago-sub{font-size:0.7188rem;color:var(--color-neutral-500);margin-top:2px}
 .plan-pago-venc{box-shadow:inset 3px 0 0 var(--st-cerrado)}
 .plan-tachado{opacity:.55}
 .plan-tachado .num{text-decoration:line-through}
@@ -555,15 +638,15 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 .plan-concepto-orden .btn-icon{width:26px;height:18px}
 .plan-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .plan-full,.plan-nuevo-c{grid-column:1 / -1}
-.plan-pista{font-size:11.5px;color:var(--color-accent-300);margin-top:5px;line-height:1.4}
+.plan-pista{font-size:0.7188rem;color:var(--color-accent-300);margin-top:5px;line-height:1.4}
 /* ¿Alcanza el plan? (Fase 5) */
 .plan-resumen{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:12px}
 .plan-res{padding:13px 15px;border-radius:10px;background:var(--color-surface);box-shadow:var(--shadow-sm);text-align:left;color:inherit;font:inherit;border:0;min-width:0}
 .plan-res-btn{cursor:pointer}
 .plan-res-btn:disabled{cursor:default}
 .plan-res-btn:not(:disabled):hover{box-shadow:0 0 0 1px var(--color-accent)}
-.plan-res-val{font-family:var(--font-heading);font-size:19px;letter-spacing:-0.01em;margin-top:6px;display:flex;align-items:center;gap:7px}
-.plan-res-sub{font-size:11.5px;color:var(--color-neutral-500);margin-top:3px;line-height:1.35}
+.plan-res-val{font-family:var(--font-heading);font-size:1.1875rem;letter-spacing:-0.01em;margin-top:6px;display:flex;align-items:center;gap:7px}
+.plan-res-sub{font-size:0.7188rem;color:var(--color-neutral-500);margin-top:3px;line-height:1.35}
 .plan-res-bien .plan-res-val{color:var(--st-activo)}
 .plan-res-mal{box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--st-cerrado) 55%, transparent)}
 .plan-res-mal .plan-res-val{color:var(--st-cerrado)}
@@ -574,15 +657,15 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 .plan-alerta .ph-warning{color:var(--st-cerrado)}
 .plan-alerta-ir{margin-left:auto;display:inline-flex;align-items:center;gap:5px;color:var(--color-accent-200);white-space:nowrap}
 /* Series de pagos (Fase 6) */
-.plan-serie{font-size:10px;padding:1px 7px;gap:3px;vertical-align:1px}
+.plan-serie{font-size:0.6875rem;padding:1px 7px;gap:3px;vertical-align:1px}
 .plan-seg-full{display:flex;width:100%}
 .plan-seg-full .seg-opt{flex:1;justify-content:center;text-align:center}
 /* Casilla "Pagado" y atajos de "Qué hacer" */
-.plan-chk{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-500);cursor:pointer;flex:none}
+.plan-chk{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:0.6875rem;letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-500);cursor:pointer;flex:none}
 .plan-chk input{width:20px;height:20px;accent-color:var(--st-activo);cursor:pointer;margin:0}
 .plan-qh-item{cursor:pointer;border-radius:4px}
 .plan-qh-item:hover{text-decoration:underline;text-underline-offset:3px}
-.plan-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--color-neutral-400);margin-top:8px;cursor:pointer}
+.plan-check{display:flex;gap:8px;align-items:flex-start;font-size:0.75rem;color:var(--color-neutral-400);margin-top:8px;cursor:pointer}
 /* Móvil: "Qué hacer" pasa a una subfila bajo cada período (como columna
    obligaría a un scroll lateral enorme) */
 @media(max-width:720px){
@@ -591,7 +674,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   .plan-qh-fila{display:table-row}
   .plan-tbl tbody tr:has(+ .plan-qh-fila) > *{border-bottom:0}   /* la línea va bajo la subfila */
   .plan-qh-fila td{padding:0!important}
-  .plan-qh-mob{position:sticky;left:0;width:calc(100vw - 34px);padding:0 10px 9px;white-space:normal;font-size:11.5px;line-height:1.4;color:var(--color-neutral-400);
+  .plan-qh-mob{position:sticky;left:0;width:calc(100vw - 34px);padding:0 10px 9px;white-space:normal;font-size:0.7188rem;line-height:1.4;color:var(--color-neutral-400);
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .plan-form{grid-template-columns:minmax(0,1fr)}
   .plan-acciones{width:100%}
@@ -607,12 +690,12 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
   <div class="login-card">
     <img src="/assets/icon-192.png" alt="Gastos GQ" style="width:72px;height:72px;border-radius:16px;margin:0 auto 18px">
     <h4 style="margin:0 0 6px">Control de Gastos</h4>
-    <p style="font-size:13px;color:var(--color-neutral-500);margin:0 0 24px">Tus finanzas quincenales sincronizadas<br>en todos tus dispositivos</p>
+    <p style="font-size:0.8125rem;color:var(--color-neutral-500);margin:0 0 24px">Tus finanzas quincenales sincronizadas<br>en todos tus dispositivos</p>
     <button class="btn-google" onclick="loginGoogle()">
       <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
       Continuar con Google
     </button>
-    <div style="margin-top:16px;font-size:11px;color:var(--color-neutral-500)">Solo tú puedes ver tus datos · Firebase Firestore</div>
+    <div style="margin-top:16px;font-size:0.6875rem;color:var(--color-neutral-500)">Solo tú puedes ver tus datos · Firebase Firestore</div>
   </div>
 </div>
 
@@ -647,17 +730,17 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
     <div class="sb-foot">
       <div class="sb-bal">
         <div class="sb-bal-lbl">Saldo del período</div>
-        <div class="num" id="sb-bal-val" style="font-size:19px;margin-top:3px">$ 0</div>
+        <div class="num" id="sb-bal-val" style="font-size:1.1875rem;margin-top:3px">$ 0</div>
         <div class="bar-track" style="height:4px;border-radius:2px;margin-top:8px">
           <div class="bar-fill" id="sb-bal-bar" style="width:0%;background:var(--color-accent)"></div>
         </div>
-        <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--color-neutral-500);margin-top:5px">
+        <div style="display:flex;justify-content:space-between;font-size:0.6875rem;color:var(--color-neutral-500);margin-top:5px">
           <span id="sb-bal-pct">0% usado</span><span class="num" id="sb-bal-out">$ 0</span>
         </div>
       </div>
       <div class="sb-user">
         <div class="sb-avatar" id="user-initials">?</div>
-        <span style="flex:1;font-size:12px;color:var(--color-neutral-400);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="user-name">…</span>
+        <span style="flex:1;font-size:0.75rem;color:var(--color-neutral-400);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="user-name">…</span>
         <button class="btn btn-icon btn-ghost" onclick="logout()" title="Cerrar sesión"><i class="ph ph-sign-out"></i></button>
       </div>
       <div class="sb-sync">
@@ -676,7 +759,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
       </div>
       <div style="display:flex;align-items:center;gap:4px" id="year-nav">
         <button class="btn btn-icon btn-secondary" onclick="changeYear(-1)" title="Año anterior"><i class="ph ph-caret-left"></i></button>
-        <span class="num" id="yd" style="min-width:52px;text-align:center;font-size:14px"></span>
+        <span class="num" id="yd" style="min-width:52px;text-align:center;font-size:0.875rem"></span>
         <button class="btn btn-icon btn-secondary" onclick="changeYear(1)" title="Año siguiente"><i class="ph ph-caret-right"></i></button>
       </div>
       <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
@@ -716,7 +799,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
             <div class="page-kicker">Créditos</div>
             <h1 style="margin:8px 0 0">Préstamos</h1>
           </div>
-          <span class="num" id="prest-total-label" style="font-size:12.5px;color:var(--color-neutral-500)"></span>
+          <span class="num" id="prest-total-label" style="font-size:0.7813rem;color:var(--color-neutral-500)"></span>
         </div>
 
         <section class="sec">
@@ -734,13 +817,13 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
           </div>
           <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:14px;padding:12px 14px;border-radius:9px;background:var(--color-bg)">
             <span style="display:flex;align-items:baseline;gap:8px">
-              <span style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-500)">Cuota estimada</span>
-              <span class="num" id="pf-prev-cuota" style="font-size:21px;color:var(--color-accent)">—</span>
-              <span style="font-size:11px;color:var(--color-neutral-500)">mensual</span>
+              <span style="font-size:0.6875rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-500)">Cuota estimada</span>
+              <span class="num" id="pf-prev-cuota" style="font-size:1.3125rem;color:var(--color-accent)">—</span>
+              <span style="font-size:0.6875rem;color:var(--color-neutral-500)">mensual</span>
             </span>
-            <span style="font-size:12px;color:var(--color-neutral-400)">Intereses <span class="num" id="pf-prev-int">—</span></span>
-            <span style="font-size:12px;color:var(--color-neutral-400)">Total crédito <span class="num" id="pf-prev-total">—</span></span>
-            <span style="font-size:12px;color:var(--color-neutral-400)">Finaliza <strong id="pf-prev-end" style="color:var(--color-accent-300)">—</strong></span>
+            <span style="font-size:0.75rem;color:var(--color-neutral-400)">Intereses <span class="num" id="pf-prev-int">—</span></span>
+            <span style="font-size:0.75rem;color:var(--color-neutral-400)">Total crédito <span class="num" id="pf-prev-total">—</span></span>
+            <span style="font-size:0.75rem;color:var(--color-neutral-400)">Finaliza <strong id="pf-prev-end" style="color:var(--color-accent-300)">—</strong></span>
             <button class="btn btn-primary" onclick="addPrest()" style="margin-left:auto"><i class="ph ph-plus"></i> Agregar préstamo</button>
           </div>
         </section>
@@ -798,7 +881,7 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
         <section class="sec-flush">
           <div style="display:flex;justify-content:space-between;padding:16px 18px 8px">
             <h5 style="margin:0" id="cats-count">0 categorías</h5>
-            <span style="font-size:11px;color:var(--color-neutral-500)" id="cats-active">0 activas</span>
+            <span style="font-size:0.6875rem;color:var(--color-neutral-500)" id="cats-active">0 activas</span>
           </div>
           <div id="cats-list"></div>
         </section>
@@ -817,20 +900,20 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
         <section class="split">
           <div class="sec">
             <h4 style="margin:0 0 4px">Límites de gasto por categoría</h4>
-            <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Se muestra una alerta cuando superas el tope en la quincena o el mes.</p>
+            <p style="font-size:0.75rem;color:var(--color-neutral-500);margin:0 0 12px">Se muestra una alerta cuando superas el tope en la quincena o el mes.</p>
             <div id="presupuestos-list" style="display:flex;flex-direction:column;gap:4px;max-height:300px;overflow-y:auto"></div>
             <button class="btn btn-primary" onclick="guardarPresupuestos()" style="margin-top:12px">Guardar límites</button>
           </div>
 
           <div class="sec">
             <h4 style="margin:0 0 4px">Conciliación bancaria</h4>
-            <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Si el saldo de la app no coincide con tu banco, registra la diferencia (positiva o negativa). Se suma al saldo de la quincena en curso y pasa con el sobrante.</p>
+            <p style="font-size:0.75rem;color:var(--color-neutral-500);margin:0 0 12px">Si el saldo de la app no coincide con tu banco, registra la diferencia (positiva o negativa). Se suma al saldo de la quincena en curso y pasa con el sobrante.</p>
             <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
               <div class="field" style="width:150px"><label>Diferencia (COP)</label><input class="input num" id="ajuste-amt" type="text" inputmode="numeric" placeholder="150.000 o -50.000" oninput="onAjusteInput(this)"></div>
               <div class="field" style="flex:1;min-width:160px"><label>Descripción</label><input class="input" id="ajuste-nota" placeholder="Comisión bancaria no registrada"></div>
               <button class="btn btn-primary" onclick="guardarAjuste()">Aplicar</button>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-500)">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:0.6875rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-500)">
               <span>Historial de nivelaciones</span><span class="num" id="ajuste-total" style="color:var(--color-accent)"></span>
             </div>
             <div id="ajuste-info" style="display:flex;flex-direction:column;gap:5px;margin-top:8px;max-height:200px;overflow-y:auto"></div>
@@ -839,13 +922,13 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 
         <section class="sec">
           <h4 style="margin:0 0 4px">Acerca de</h4>
-          <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Historial de cambios y versión instalada.</p>
+          <p style="font-size:0.75rem;color:var(--color-neutral-500);margin:0 0 12px">Historial de cambios y versión instalada.</p>
           <div class="action-row">
             <div style="display:flex;align-items:center;gap:12px;min-width:0">
-              <i class="ph ph-note" style="font-size:22px;color:var(--color-accent);flex:none"></i>
+              <i class="ph ph-note" style="font-size:1.375rem;color:var(--color-accent);flex:none"></i>
               <div style="min-width:0">
-                <div style="font-size:13.5px">Notas de versión</div>
-                <div style="font-size:12px;color:var(--color-neutral-500);margin-top:3px">Versión <span class="num" id="app-version"></span></div>
+                <div style="font-size:0.8438rem">Notas de versión</div>
+                <div style="font-size:0.75rem;color:var(--color-neutral-500);margin-top:3px">Versión <span class="num" id="app-version"></span></div>
               </div>
             </div>
             <button class="btn btn-secondary" style="flex:none" onclick="showChangelog()">Ver cambios</button>
@@ -854,21 +937,23 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 
         <section class="sec">
           <h4 style="margin:0 0 4px">Instalar aplicación</h4>
-          <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Instálala en tu dispositivo para abrirla como una app, a pantalla completa y sin barra del navegador.</p>
+          <p style="font-size:0.75rem;color:var(--color-neutral-500);margin:0 0 12px">Instálala en tu dispositivo para abrirla como una app, a pantalla completa y sin barra del navegador.</p>
           <div id="install-card"></div>
         </section>
 
         <section class="sec">
-          <h4 style="margin:0 0 4px">Color de acento</h4>
-          <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 12px">Define el color con el que se resaltan cifras, estados y controles en toda la app.</p>
-          <div style="display:flex;gap:10px;flex-wrap:wrap" id="accent-opts"></div>
+          <h4 style="margin:0 0 4px">Apariencia</h4>
+          <p style="font-size:0.75rem;color:var(--color-neutral-500);margin:0 0 12px">Por defecto la app sigue el modo claro u oscuro de tu dispositivo.</p>
+          <div class="seg" id="tema-opts" role="group" aria-label="Modo de apariencia"></div>
+          <h5 style="margin:18px 0 8px">Color de acento</h5>
+          <div style="display:flex;gap:10px;flex-wrap:wrap" id="accent-opts" role="group" aria-label="Color de acento"></div>
         </section>
 
         <section class="grid4" id="data-stats"></section>
 
         <section class="sec">
           <h4 style="margin:0 0 4px">Zona de limpieza</h4>
-          <p style="font-size:12px;color:var(--color-neutral-500);margin:0 0 14px">Cada acción pide confirmación antes de ejecutarse.</p>
+          <p style="font-size:0.75rem;color:var(--color-neutral-500);margin:0 0 14px">Cada acción pide confirmación antes de ejecutarse.</p>
           <div style="display:flex;flex-direction:column;gap:10px" id="clean-actions"></div>
         </section>
       </div>
@@ -886,9 +971,8 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
 </div>
 
 <!-- MODAL: editar movimiento -->
-<div class="dialog-backdrop" id="edit-modal" style="display:none" onclick="closeEditModal(event)">
-  <div class="dialog" style="width:min(520px,100%)" onclick="event.stopPropagation()">
-    <div class="dialog-title">Editar movimiento</div>
+<dialog class="dialog" id="edit-modal" closedby="any" aria-labelledby="edit-modal-titulo" style="--dlg-w:32rem">
+    <h1 class="dialog-title" id="edit-modal-titulo">Editar movimiento</h1>
     <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
       <div class="field"><label>Referencia</label><input class="input" id="ed-ref" placeholder="**** 1234"></div>
       <div class="field"><label>Fecha</label><input class="input num" id="ed-date" type="date"></div>
@@ -903,30 +987,25 @@ input[type=date].input,input[type=month].input{color-scheme:dark}
       <button class="btn btn-secondary" onclick="closeEditModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="saveEditModal()">Guardar</button>
     </div>
-  </div>
-</div>
+</dialog>
 
 <!-- MODAL: notas de versión -->
-<div class="dialog-backdrop" id="changelog-modal" style="display:none" onclick="hideChangelog(event)">
-  <div class="dialog" style="width:min(560px,100%);max-height:84vh;overflow-y:auto" onclick="event.stopPropagation()">
-    <div class="dialog-title">Notas de versión</div>
+<dialog class="dialog" id="changelog-modal" closedby="any" aria-labelledby="changelog-titulo" style="--dlg-w:35rem">
+    <h1 class="dialog-title" id="changelog-titulo">Notas de versión</h1>
     <div id="changelog-body"></div>
     <div class="dialog-actions"><button class="btn btn-secondary" onclick="hideChangelog()">Cerrar</button></div>
-  </div>
-</div>
+</dialog>
 
 <!-- MODAL: confirmación -->
-<div class="dialog-backdrop" id="confirm-modal" style="display:none" onclick="closeConfirm(event)">
-  <div class="dialog" onclick="event.stopPropagation()">
-    <div style="width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--color-accent-900);color:var(--color-accent)"><i class="ph ph-warning-circle" style="font-size:20px"></i></div>
-    <div class="dialog-title" id="confirm-title"></div>
+<dialog class="dialog" id="confirm-modal" closedby="any" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+    <div style="width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--color-accent-900);color:var(--color-accent)"><i class="ph ph-warning-circle" style="font-size:1.25rem"></i></div>
+    <h1 class="dialog-title" id="confirm-title"></h1>
     <p class="dialog-body" id="confirm-desc" style="margin:0"></p>
     <div class="dialog-actions">
-      <button class="btn btn-secondary" onclick="closeConfirm()">Cancelar</button>
+      <button class="btn btn-secondary" onclick="closeConfirm()" autofocus>Cancelar</button>
       <button class="btn btn-primary" id="confirm-btn" onclick="runConfirm()">Confirmar</button>
     </div>
-  </div>
-</div>
+</dialog>
 
 </div><!-- /#app-screen -->
 <script type="module">
@@ -1037,9 +1116,19 @@ function getNextColor(){
 // Festivos: se calculan por año en js/quincenas.js (festivosCO). La lista fija
 // anterior era la de 2025 y además tenía dos fechas equivocadas.
 const BUDGET_WARN=80, BUDGET_ALERT=95;
-const ST_CERRADO='#c07b86', ST_ACTIVO='#7fae9c', ST_PROXIMO='var(--color-neutral-600)';
+const ST_CERRADO='var(--st-cerrado)', ST_ACTIVO='var(--st-activo)', ST_PROXIMO='var(--st-proximo)';
 
 const CHANGELOG=[
+  { ver:'2.11.0', date:'2026-12-07', changes:[
+    'Nuevo diseño basado en las guías de Apple: fondos y textos del sistema, tipografía del sistema (SF en iPhone y Mac), tarjetas planas, botones con relleno para la acción principal, control segmentado e interruptores como los de iOS',
+    'Modo claro y oscuro: la app sigue al dispositivo, y en Configuración → Apariencia puedes fijar uno',
+    'Colores de acento del sistema (Índigo, Azul, Morado, Rosa, Naranja, Verde), con contraste comprobado en ambos modos',
+    'Las ventanas (editar, confirmar, planeación…) son diálogos nativos: el foco queda dentro, Esc o el gesto atrás las cierran y en el celular salen como hoja desde abajo',
+    'Los avisos se ven también encima de una ventana abierta',
+    'El texto respeta el tamaño de letra del sistema, y ya se puede hacer zoom con los dedos',
+    'Botones y controles de al menos 44 puntos en pantallas táctiles; la app respeta la muesca y la barra inferior del iPhone',
+    'Todos los textos cumplen el contraste mínimo de accesibilidad (WCAG AA) en ambos modos y con todos los acentos',
+  ]},
   { ver:'2.10.2', date:'2026-11-30', changes:[
     'Corregido: la versión 2.10.1 arrastraba plata a través de quincenas en las que no registraste nada (ni salario ni gastos), y aparecía saldo que en realidad ya se había gastado. Ahora una quincena sin nada registrado corta la cadena, como antes',
     'Una quincena sin salario pero con gastos, ingresos o nivelación sí sigue recibiendo y pasando su saldo',
@@ -1660,7 +1749,7 @@ document.addEventListener('visibilitychange',()=>{
 
 async function initApp(){
   setSyncStatus('syncing','Cargando…');
-  applyAccent(lsGet('gq_accent','#9184d9'));
+  applyAccent(acentoActual());
   restoreSidebar();
   await migrarTextoV1();           // una sola vez por cuenta; antes de leer la configuración
   // Las 4 lecturas de configuración son independientes: en paralelo son
@@ -1762,26 +1851,50 @@ async function prevBalance(y,m,q){
 }
 
 // ── TEMA: color de acento ─────────────────────────────────────────────
+// Tintes del sistema (HIG). l = modo claro, d = modo oscuro, fd = relleno de
+// botón en oscuro, ond = texto sobre ese relleno. Todos verificados ≥ 4.5:1.
 const ACCENTS=[
-  {label:'Blurple',color:'#9184d9',r:{100:'#f5f4ff',200:'#e7e5fe',300:'#d2cefd',700:'#5d5294',800:'#423a6a',900:'#2b2741'}},
-  {label:'Verde',  color:'#7fae9c',r:{100:'#f2f9f6',200:'#e0efe8',300:'#c6e0d4',700:'#4d6d60',800:'#3a5249',900:'#26332e'}},
-  {label:'Ámbar',  color:'#c79a6a',r:{100:'#fbf6f0',200:'#f3e6d6',300:'#e6d0b4',700:'#7c5f40',800:'#5c4730',900:'#392d20'}},
-  {label:'Azul',   color:'#8aa8cc',r:{100:'#f2f6fb',200:'#e0eaf5',300:'#c5d8ec',700:'#4f6580',800:'#3b4d63',900:'#26313e'}},
-  {label:'Rosa',   color:'#c48fb4',r:{100:'#fbf3f8',200:'#f3e2ee',300:'#e6c9dd',700:'#7a5870',800:'#5b4254',900:'#392a35'}},
+  {id:'indigo', label:'Índigo', l:'#4F4CD1',d:'#7D7AFF',fd:'#625FC7',ond:'#FFFFFF'},
+  {id:'azul',   label:'Azul',   l:'#0062CC',d:'#0A84FF',fd:'#0867C7',ond:'#FFFFFF'},
+  {id:'morado', label:'Morado', l:'#8E3FB8',d:'#BF5AF2',fd:'#9546BD',ond:'#FFFFFF'},
+  {id:'rosa',   label:'Rosa',   l:'#C9184A',d:'#FF375F',fd:'#C72B4A',ond:'#FFFFFF'},
+  {id:'naranja',label:'Naranja',l:'#B35400',d:'#FF9F0A',fd:'#FF9F0A',ond:'#000000'},
+  {id:'verde',  label:'Verde',  l:'#1E7B34',d:'#30D158',fd:'#30D158',ond:'#000000'},
 ];
-function applyAccent(color){
-  const a=ACCENTS.find(x=>x.color===color)||ACCENTS[0];
+// Los acentos de la versión anterior se guardaban como color: se traducen
+const ACCENT_ANTERIOR={'#9184d9':'indigo','#7fae9c':'verde','#c79a6a':'naranja','#8aa8cc':'azul','#c48fb4':'rosa'};
+function acentoActual(){ const v=lsGet('gq_accent','indigo'); return ACCENT_ANTERIOR[v]||v; }
+function applyAccent(id){
+  const a=ACCENTS.find(x=>x.id===(ACCENT_ANTERIOR[id]||id))||ACCENTS[0];
   const s=document.documentElement.style;
-  s.setProperty('--color-accent',a.color);
-  Object.entries(a.r).forEach(([k,v])=>s.setProperty(`--color-accent-${k}`,v));
-  const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.setAttribute('content','#161826');
+  s.setProperty('--tint-l',a.l); s.setProperty('--tint-d',a.d);
+  s.setProperty('--tint-fill-l',a.l); s.setProperty('--tint-fill-d',a.fd);
+  s.setProperty('--on-tint-l','#FFFFFF'); s.setProperty('--on-tint-d',a.ond);
+  return a.id;
 }
-window.pickAccent=function(color){
-  applyAccent(color); lsSet('gq_accent',color);
+window.pickAccent=function(id){
+  lsSet('gq_accent',applyAccent(id));
   renderConfigPanel();
   toast('Color de acento actualizado');
 };
+// Apariencia: 'auto' sigue al sistema; 'light'/'dark' lo fijan. Se aplica con
+// color-scheme en :root (light-dark() lo respeta) y la barra del navegador
+// toma el color de fondo correspondiente.
+const TEMAS=[{id:'auto',label:'Automático',icon:'ph-circle-half'},{id:'light',label:'Claro',icon:'ph-sun'},{id:'dark',label:'Oscuro',icon:'ph-moon'}];
+function aplicarTema(t){
+  const forzado=t==='light'||t==='dark';
+  document.documentElement.style.colorScheme=forzado?t:'';
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{
+    const claro=(m.getAttribute('media')||'').includes('light');
+    m.setAttribute('content',forzado?(t==='dark'?'#000000':'#F2F2F7'):(claro?'#F2F2F7':'#000000'));
+  });
+}
+window.pickTema=function(t){
+  lsSet('gq_tema',t); aplicarTema(t);
+  renderConfigPanel();
+};
+applyAccent(acentoActual());
+aplicarTema(lsGet('gq_tema','auto'));
 
 // ══════════════════════════════════════════════════════════════════════
 //  NAVEGACIÓN
@@ -1918,7 +2031,7 @@ function trendBadge(current,previous,invert){
   if(pct<2){ label='≈ sin cambio'; good=true; }
   else { label=`${delta>0?'↑':'↓'} ${pct}% vs anterior`; good=invert?delta>0:delta<0; }
   const color=good?'var(--st-activo)':'var(--st-cerrado)';
-  return `<span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:var(--color-bg);color:${color}">${label}</span>`;
+  return `<span style="font-size:0.6875rem;padding:2px 7px;border-radius:999px;background:var(--color-bg);color:${color}">${label}</span>`;
 }
 
 // ── SECCIONES PLEGABLES ───────────────────────────────────────────────
@@ -1953,7 +2066,7 @@ function statCard(icon,label,value,color,sub,trend){
     <div class="stat-lbl"><i class="${icon}"></i>${label}</div>
     <div class="stat-val num"${color?` style="color:${color}"`:''}>${value}</div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:5px;flex-wrap:wrap">
-      <span style="font-size:11px;color:var(--color-neutral-500)">${sub||''}</span>${trend||''}
+      <span style="font-size:0.6875rem;color:var(--color-neutral-500)">${sub||''}</span>${trend||''}
     </div>
   </div>`;
 }
@@ -1977,9 +2090,9 @@ function buildBudgetAlerts(items){
   const overs=limitCats.filter(c=>t[c]>PRESUPUESTOS[c]);
   if(!overs.length)return '';
   return `<div style="padding:12px 16px;border-radius:10px;background:var(--color-surface);box-shadow:inset 0 0 0 1px var(--color-accent-700)">
-    <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--color-accent-200)"><i class="ph ph-warning"></i>Categorías que superaron su límite</div>
+    <div style="display:flex;align-items:center;gap:8px;font-size:0.7813rem;color:var(--color-accent-200)"><i class="ph ph-warning"></i>Categorías que superaron su límite</div>
     <div style="display:flex;flex-direction:column;gap:3px;margin-top:7px">
-      ${overs.map(c=>`<span class="num" style="font-size:11.5px;color:var(--color-neutral-400)">${esc(c)} · ${fmtPlain(t[c])} de ${fmtPlain(PRESUPUESTOS[c])}</span>`).join('')}
+      ${overs.map(c=>`<span class="num" style="font-size:0.7188rem;color:var(--color-neutral-400)">${esc(c)} · ${fmtPlain(t[c])} de ${fmtPlain(PRESUPUESTOS[c])}</span>`).join('')}
     </div>
   </div>`;
 }
@@ -2001,7 +2114,7 @@ function buildDonut(items,totalOut){
   const max=rows[0][1];
   const legend=rows.map(([cat,val])=>`
     <div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;gap:8px">
+      <div style="display:flex;justify-content:space-between;font-size:0.75rem;margin-bottom:4px;gap:8px">
         <span style="display:flex;align-items:center;gap:7px;min-width:0"><span class="dot" style="background:${getCatColor(cat)}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(cat)}</span>
         <span style="color:var(--color-neutral-500)">${Math.round(val/totalOut*100)}%</span></span>
         <span class="num" style="color:var(--color-neutral-400)">${fmtPlain(val)}</span>
@@ -2017,8 +2130,8 @@ function buildDonut(items,totalOut){
           ${arcs}
         </svg>
         <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
-          <span style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-500)">Total</span>
-          <span class="num" style="font-size:16px">${fmtPlain(totalOut)}</span>
+          <span style="font-size:0.6875rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-500)">Total</span>
+          <span class="num" style="font-size:1rem">${fmtPlain(totalOut)}</span>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:9px">${legend}</div>
@@ -2086,7 +2199,7 @@ async function renderYearBars(){
         <div class="yb-bar" style="height:${(inc[mi]/max*100).toFixed(1)}%;background:var(--color-accent)"></div>
         <div class="yb-bar" style="height:${(out[mi]/max*100).toFixed(1)}%;background:var(--color-neutral-500)"></div>
       </div>
-      <span style="font-size:10px;color:var(--color-neutral-500)">${label}</span>
+      <span style="font-size:0.6875rem;color:var(--color-neutral-500)">${label}</span>
     </div>`).join('');
   // Repintar el selector de período ahora que el caché tiene los estados reales
   const pb=document.getElementById('period-bar-wrap');
@@ -2121,8 +2234,8 @@ function buildExpenseForm(){
   const opts=CATS.map(c=>`<option${c===lastCat?' selected':''}>${esc(c)}</option>`).join('');
   const favs=FAV_LISTA.map(f=>`
     <button type="button" class="chip-fav" onclick="_useFav(${f.id})" title="Agregar ${esc(f.desc)}">
-      <i class="ph ph-star" style="font-size:11px;color:var(--color-accent)"></i>${esc(f.desc)} · <span class="num">${fmtPlain(f.amount)}</span>
-      <span onclick="event.stopPropagation();_delFav(${f.id})" style="opacity:.5;font-size:11px"><i class="ph ph-x"></i></span>
+      <i class="ph ph-star" style="font-size:0.6875rem;color:var(--color-accent)"></i>${esc(f.desc)} · <span class="num">${fmtPlain(f.amount)}</span>
+      <span onclick="event.stopPropagation();_delFav(${f.id})" style="opacity:.5;font-size:0.6875rem"><i class="ph ph-x"></i></span>
     </button>`).join('');
   const hint=viewMode==='m'?'La quincena se detecta por la fecha':'Se registra en '+MN[CP.m]+' Q'+CP.q;
   return secCollapsible('gasto','Agregar gasto',`
@@ -2149,7 +2262,7 @@ function buildIncomeSection(data,extra,totalIn){
       <span style="color:var(--color-neutral-400);min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(e.desc)}</span>
       <span class="num" style="color:var(--color-accent-300)">${fmtPlain(e.amount)}</span>
       <button class="btn btn-icon btn-ghost" onclick="_delExtra(${e.id}${e._q?','+e._q:''})" title="Eliminar"><i class="ph ph-x"></i></button>
-    </div>`).join('') || `<div style="font-size:12px;color:var(--color-neutral-500);padding:4px 0">Sin ingresos adicionales</div>`;
+    </div>`).join('') || `<div style="font-size:0.75rem;color:var(--color-neutral-500);padding:4px 0">Sin ingresos adicionales</div>`;
   const nExtra=(data.extraIncome||[]).length;
   return `<section class="income-grid">
     ${secCollapsible('ingreso','Ingreso de la quincena',`
@@ -2157,7 +2270,7 @@ function buildIncomeSection(data,extra,totalIn){
         <div class="field" style="flex:1"><label>Ingreso base (COP)</label><input class="input num" id="ii" type="text" inputmode="numeric" value="${fmtMoneyVal(data.income)}" placeholder="0" oninput="onMoneyInput(this)"></div>
         <button class="btn btn-primary" onclick="_setIncome()">Guardar</button>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--color-bg);font-size:12.5px">
+      <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--color-bg);font-size:0.7813rem">
         <span>Base <span class="num" style="color:var(--color-text)">${fmtPlain(data.income)}</span></span>
         ${extra>0?`<span>+ Extra <span class="num" style="color:var(--color-accent-300)">${fmtPlain(extra)}</span></span>`:''}
         ${data.transferIn>0?`<span>+ Sobrante <span class="num" style="color:var(--color-accent-300)">${fmtPlain(data.transferIn)}</span></span>`
@@ -2180,9 +2293,9 @@ function buildPanel(ctx){
   const {data,items,extra,totalIn,totalOut,bal,pct,editable,showIncome,title,periodShort,payLabel,daysLabel,
          closedShow,closeBtnShow,kicker,trendIn,trendOut,burn,statsExtra,aj=0}=ctx;
   const balA=bal;   // ya incluye la nivelación de este período
-  const pctColor=pct>BUDGET_ALERT?'var(--st-cerrado)':pct>BUDGET_WARN?'#c79a6a':'var(--color-accent)';
-  const alert=pct>=BUDGET_WARN?`<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:10px;background:color-mix(in srgb, var(--color-accent) 10%, transparent);box-shadow:inset 0 0 0 1px ${pctColor};color:${pctColor};font-size:13px">
-      <i class="ph ph-warning-circle" style="font-size:18px"></i>${pct>=BUDGET_ALERT?`Has consumido el ${pct}% de tu presupuesto disponible.`:`Llevas el ${pct}% del presupuesto consumido.`}</div>`:'';
+  const pctColor=pct>BUDGET_ALERT?'var(--st-cerrado)':pct>BUDGET_WARN?'var(--st-alerta)':'var(--color-accent)';
+  const alert=pct>=BUDGET_WARN?`<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:10px;background:color-mix(in srgb, var(--color-accent) 10%, transparent);box-shadow:inset 0 0 0 1px ${pctColor};color:${pctColor};font-size:0.8125rem">
+      <i class="ph ph-warning-circle" style="font-size:1.125rem"></i>${pct>=BUDGET_ALERT?`Has consumido el ${pct}% de tu presupuesto disponible.`:`Llevas el ${pct}% del presupuesto consumido.`}</div>`:'';
 
   return `
     <div id="period-bar-wrap">${buildPeriodBar()}</div>
@@ -2190,23 +2303,23 @@ function buildPanel(ctx){
     <section class="paybar">
       <div>
         <div class="page-kicker">Fecha de pago — ${periodShort}</div>
-        <div style="font-size:16px;margin-top:2px">${payLabel}</div>
+        <div style="font-size:1rem;margin-top:2px">${payLabel}</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         ${closeBtnShow?`<button class="btn btn-secondary" onclick="_cerrarQuincena()"><i class="ph ph-lock-simple"></i> Cerrar quincena</button>`:''}
         ${closedShow?`<span class="tag tag-accent">Cerrada</span>`:''}
-        <span class="pill"><i class="ph ph-clock" style="font-size:14px;color:var(--color-accent)"></i>${daysLabel}</span>
+        <span class="pill"><i class="ph ph-clock" style="font-size:0.875rem;color:var(--color-accent)"></i>${daysLabel}</span>
       </div>
     </section>
 
-    ${data.transferIn>0?`<div class="banner-accent"><i class="ph ph-arrow-u-down-left" style="font-size:16px;flex:none"></i><span><strong>${esc(data.transferLabel||'Sobrante')}:</strong> <span class="num">${fmtPlain(data.transferIn)}</span> sumado al disponible</span></div>`
-      :data.transferIn<0?`<div class="banner-accent banner-deficit"><i class="ph ph-arrow-u-down-left" style="font-size:16px;flex:none"></i><span><strong>${esc(data.transferLabel||'Déficit')}:</strong> <span class="num">${fmtPlain(data.transferIn)}</span> que faltaron se restan del disponible</span></div>`:''}
+    ${data.transferIn>0?`<div class="banner-accent"><i class="ph ph-arrow-u-down-left" style="font-size:1rem;flex:none"></i><span><strong>${esc(data.transferLabel||'Sobrante')}:</strong> <span class="num">${fmtPlain(data.transferIn)}</span> sumado al disponible</span></div>`
+      :data.transferIn<0?`<div class="banner-accent banner-deficit"><i class="ph ph-arrow-u-down-left" style="font-size:1rem;flex:none"></i><span><strong>${esc(data.transferLabel||'Déficit')}:</strong> <span class="num">${fmtPlain(data.transferIn)}</span> que faltaron se restan del disponible</span></div>`:''}
 
     <section class="hero">
       <div class="hero-l">
         <div class="page-kicker">${kicker}</div>
         <div class="num hero-num">${fmtSigned(balA)}</div>
-        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--color-neutral-400)">
+        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:0.7813rem;color:var(--color-neutral-400)">
           <span>${title}</span>
           <span><span class="num" style="color:var(--color-text)">${fmtPlain(totalOut)}</span> gastado</span>
           ${aj!==0?`<span>Nivelación <span class="num" style="color:var(--color-accent-300)">${(aj>=0?'+':'−')+fmtPlain(aj)}</span></span>`:''}
@@ -2214,11 +2327,11 @@ function buildPanel(ctx){
       </div>
       <div class="hero-r">
         <div style="display:flex;align-items:baseline;justify-content:space-between">
-          <span style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-500)">% Gastado</span>
-          <span class="num" style="font-size:30px;font-family:var(--font-heading);color:${pctColor}">${pct}%</span>
+          <span style="font-size:0.6875rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-500)">% Gastado</span>
+          <span class="num" style="font-size:1.875rem;font-family:var(--font-heading);color:${pctColor}">${pct}%</span>
         </div>
         <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,pct)}%;background:${pctColor}"></div></div>
-        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--color-neutral-500);gap:8px">
+        <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--color-neutral-500);gap:8px">
           <span class="num">${fmtPlain(totalOut)} gastado</span><span class="num">${burn}</span>
         </div>
       </div>
@@ -2243,13 +2356,13 @@ function buildPanel(ctx){
     ${buildBudgetAlerts(items)}
 
     ${editable&&showIncome?buildIncomeSection(data,extra,totalIn):''}
-    ${editable&&!showIncome?`<div class="banner-accent"><i class="ph ph-info" style="font-size:16px"></i>Vista mensual: el ingreso y los ingresos adicionales se editan por quincena. Cambia a <strong>Quincenal</strong> para registrarlos.</div>`:''}
+    ${editable&&!showIncome?`<div class="banner-accent"><i class="ph ph-info" style="font-size:1rem"></i>Vista mensual: el ingreso y los ingresos adicionales se editan por quincena. Cambia a <strong>Quincenal</strong> para registrarlos.</div>`:''}
     ${editable?buildExpenseForm():''}
 
     <section class="sec-flush">
       <div style="display:flex;justify-content:space-between;align-items:baseline;padding:16px 18px 8px;gap:10px;flex-wrap:wrap">
         <h4 style="margin:0">Movimientos</h4>
-        <span style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-500)">${items.length} · <span class="num">${fmtPlain(totalOut)}</span></span>
+        <span style="font-size:0.6875rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-500)">${items.length} · <span class="num">${fmtPlain(totalOut)}</span></span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 10px">
         <input class="input" id="item-search" placeholder="Buscar por descripción, ref, categoría o nota…" style="flex:1;min-width:200px" value="${esc(_itemSearch)}" oninput="setItemSearch(this.value)">
@@ -2267,7 +2380,7 @@ function buildPanel(ctx){
       ${buildDonut(items,totalOut)}
       <div class="sec">
         <h4 style="margin:0 0 4px">Evolución ${CY}</h4>
-        <div style="display:flex;gap:14px;font-size:11px;color:var(--color-neutral-500);margin-bottom:16px">
+        <div style="display:flex;gap:14px;font-size:0.6875rem;color:var(--color-neutral-500);margin-bottom:16px">
           <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:var(--color-accent)"></span>Ingresos</span>
           <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:var(--color-neutral-500)"></span>Gastos</span>
         </div>
@@ -2384,7 +2497,7 @@ async function renderMonthly(){
 function updateSidebarBalance(bal,out,pct){
   const v=document.getElementById('sb-bal-val'); if(v)v.textContent=fmtSigned(bal);
   const b=document.getElementById('sb-bal-bar');
-  const color=pct>BUDGET_ALERT?'var(--st-cerrado)':pct>BUDGET_WARN?'#c79a6a':'var(--color-accent)';
+  const color=pct>BUDGET_ALERT?'var(--st-cerrado)':pct>BUDGET_WARN?'var(--st-alerta)':'var(--color-accent)';
   if(b){b.style.width=Math.min(100,pct)+'%';b.style.background=color;}
   const p=document.getElementById('sb-bal-pct'); if(p)p.textContent=pct+'% usado';
   const o=document.getElementById('sb-bal-out'); if(o)o.textContent=fmtPlain(out);
@@ -2448,12 +2561,12 @@ function renderItems(items){
       <th style="text-align:right">Valor</th><th></th>
     </tr></thead>
     <tbody>${items.map(i=>`<tr>
-      <td class="num td-ref" style="padding-left:18px;color:var(--color-neutral-500);font-size:11.5px">${esc(i.ref||'—')}</td>
-      <td class="num td-date" style="color:var(--color-neutral-500);font-size:12px">${esc(i.date||'-')}</td>
+      <td class="num td-ref" style="padding-left:18px;color:var(--color-neutral-500);font-size:0.7188rem">${esc(i.ref||'—')}</td>
+      <td class="num td-date" style="color:var(--color-neutral-500);font-size:0.75rem">${esc(i.date||'-')}</td>
       <td class="td-desc">
         ${i.pagoProgramadoId?'<i class="ph ph-calendar-check" title="Pago programado en Planeación" style="color:var(--st-activo);margin-right:5px;vertical-align:-1px"></i>':''}<span>${esc(i.desc)}</span>
         ${i._q?`<span class="tag tag-neutral" style="margin-left:6px">Q${i._q}</span>`:''}
-        ${i.note?`<div style="font-size:11px;color:var(--color-neutral-500);font-style:italic">${esc(i.note)}</div>`:''}
+        ${i.note?`<div style="font-size:0.6875rem;color:var(--color-neutral-500);font-style:italic">${esc(i.note)}</div>`:''}
         <div class="td-meta-mob">${esc(i.date||'-')}${i.ref?' · '+esc(i.ref):''}</div>
       </td>
       <td class="td-cat"><span class="cat-pill"><span class="dot" style="background:${getCatColor(i.cat)}"></span>${esc(i.cat||'—')}</span></td>
@@ -2479,11 +2592,10 @@ window.openEditModal=async function(id,q_override){
   document.getElementById('ed-amt').value=fmtMoneyVal(item.amount);
   document.getElementById('ed-note').value=item.note||'';
   document.getElementById('ed-cat').innerHTML=CATS.map(c=>`<option${c===item.cat?' selected':''}>${esc(c)}</option>`).join('');
-  document.getElementById('edit-modal').style.display='grid';
+  document.getElementById('edit-modal').showModal();
 };
-window.closeEditModal=function(ev){
-  if(ev&&ev.target!==ev.currentTarget)return;
-  document.getElementById('edit-modal').style.display='none';
+window.closeEditModal=function(){
+  const d=document.getElementById('edit-modal'); if(d.open)d.close();
   _editCtx=null;
 };
 window.saveEditModal=async function(){
@@ -2716,10 +2828,10 @@ window.renderDash=async function(){
 
   body.innerHTML=`
     <section class="grid4">
-      <div class="stat"><div class="stat-lbl">Total ingresos</div><div class="stat-val num" style="color:var(--color-accent)">${fmtPlain(totalIn)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">Salarios e ingresos adicionales</div></div>
-      <div class="stat"><div class="stat-lbl">Total gastos</div><div class="stat-val num">${fmtPlain(totalOut)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">${totalItems} movimientos</div></div>
-      <div class="stat"><div class="stat-lbl">Ahorro del año</div><div class="stat-val num" style="color:${bal>=0?'var(--color-accent)':'#c79a6a'}">${fmtSigned(bal)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">Ingresos − gastos ± nivelación${bal<0?' · usaste parte de lo que venía de antes':''}</div></div>
-      <div class="stat"><div class="stat-lbl">Saldo al cierre</div><div class="stat-val num" style="color:${cierreAnio===null?'inherit':cierreAnio>=0?'var(--color-accent)':'var(--st-cerrado)'}">${cierreAnio===null?'—':fmtSigned(cierreAnio)}</div><div style="font-size:11px;color:var(--color-neutral-500);margin-top:5px">${ultima?`Saldo del Panel en ${MN_S[ultima.mi]} Q${ultima.q}`:'El año aún no empieza'}${deAntes?` · incluye ${fmtSigned(deAntes)} ${deAntes>0?'que sobraron':'de déficit'} de ${y-1}`:''}</div></div>
+      <div class="stat"><div class="stat-lbl">Total ingresos</div><div class="stat-val num" style="color:var(--color-accent)">${fmtPlain(totalIn)}</div><div style="font-size:0.6875rem;color:var(--color-neutral-500);margin-top:5px">Salarios e ingresos adicionales</div></div>
+      <div class="stat"><div class="stat-lbl">Total gastos</div><div class="stat-val num">${fmtPlain(totalOut)}</div><div style="font-size:0.6875rem;color:var(--color-neutral-500);margin-top:5px">${totalItems} movimientos</div></div>
+      <div class="stat"><div class="stat-lbl">Ahorro del año</div><div class="stat-val num" style="color:${bal>=0?'var(--color-accent)':'var(--st-alerta)'}">${fmtSigned(bal)}</div><div style="font-size:0.6875rem;color:var(--color-neutral-500);margin-top:5px">Ingresos − gastos ± nivelación${bal<0?' · usaste parte de lo que venía de antes':''}</div></div>
+      <div class="stat"><div class="stat-lbl">Saldo al cierre</div><div class="stat-val num" style="color:${cierreAnio===null?'inherit':cierreAnio>=0?'var(--color-accent)':'var(--st-cerrado)'}">${cierreAnio===null?'—':fmtSigned(cierreAnio)}</div><div style="font-size:0.6875rem;color:var(--color-neutral-500);margin-top:5px">${ultima?`Saldo del Panel en ${MN_S[ultima.mi]} Q${ultima.q}`:'El año aún no empieza'}${deAntes?` · incluye ${fmtSigned(deAntes)} ${deAntes>0?'que sobraron':'de déficit'} de ${y-1}`:''}</div></div>
     </section>
 
     <section class="sec">
@@ -2729,7 +2841,7 @@ window.renderDash=async function(){
           <span style="display:flex;align-items:center;gap:9px;min-width:0"><span class="dot" style="width:8px;height:8px;background:${getCatColor(cat)}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(cat)}</span></span>
           <span class="bar-track" style="height:8px;border-radius:4px;display:block"><span class="bar-fill" style="display:block;width:${(val/maxCat*100).toFixed(1)}%;background:${getCatColor(cat)}"></span></span>
           <span class="num" style="text-align:right">${fmtPlain(val)}</span>
-          <span class="num" style="text-align:right;color:var(--color-neutral-500);font-size:12px">${totalOut?Math.round(val/totalOut*100):0}%</span>
+          <span class="num" style="text-align:right;color:var(--color-neutral-500);font-size:0.75rem">${totalOut?Math.round(val/totalOut*100):0}%</span>
         </div>`).join('')}</div>`:'<div class="empty">Sin gastos registrados este año</div>'}
     </section>
 
@@ -2745,7 +2857,7 @@ window.renderDash=async function(){
             <td class="num" style="text-align:right;color:var(--color-neutral-400)">${vieneMes[mi]===null?'—':fmtSigned(vieneMes[mi])}</td>
             <td class="num" style="text-align:right;color:var(--color-accent-300)">${fmtPlain(monthIn[mi])}</td>
             <td class="num" style="text-align:right;color:var(--color-neutral-300)">${fmtPlain(monthOut[mi])}</td>
-            <td class="num" style="text-align:right;font-weight:600;color:${cierreMes[mi]===null?'var(--color-neutral-600)':cierreMes[mi]>=0?'var(--color-text)':'var(--st-cerrado)'}">${cierreMes[mi]===null?'—':fmtSigned(cierreMes[mi])}</td>
+            <td class="num" style="text-align:right;font-weight:600;color:${cierreMes[mi]===null?'var(--color-neutral-500)':cierreMes[mi]>=0?'var(--color-text)':'var(--st-cerrado)'}">${cierreMes[mi]===null?'—':fmtSigned(cierreMes[mi])}</td>
             <td class="num" style="text-align:right;color:var(--color-neutral-500)">${fmtSigned(b)}</td>
             <td class="num" style="text-align:right;padding-right:18px;color:var(--color-neutral-500)">${p}%</td>
           </tr>`;
@@ -2964,9 +3076,9 @@ window.renderPrestPanel=async function(){
           <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
             <h5 style="margin:0">${esc(l.persona)}</h5>
             <span class="tag ${l.done?'tag-neutral':'tag-accent'}">${l.done?'Completado':(l.tipo==='egreso'?'Egreso':'Ingreso')}</span>
-            <span style="font-size:12px;color:var(--color-neutral-500)">${esc(l.desc||'')}</span>
+            <span style="font-size:0.75rem;color:var(--color-neutral-500)">${esc(l.desc||'')}</span>
           </div>
-          <div style="font-size:11.5px;color:var(--color-neutral-500);margin-top:3px">${esc(meta)}</div>
+          <div style="font-size:0.7188rem;color:var(--color-neutral-500);margin-top:3px">${esc(meta)}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           ${l.done?'':`<button class="btn btn-primary" onclick="registrarPago(${l.id})">Registrar cuota</button>`}
@@ -2974,7 +3086,7 @@ window.renderPrestPanel=async function(){
           <button class="btn btn-secondary" onclick="delPrest(${l.id})">Eliminar</button>
         </div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:20px;margin-top:12px;font-size:12.5px;color:var(--color-neutral-400)">
+      <div style="display:flex;flex-wrap:wrap;gap:20px;margin-top:12px;font-size:0.7813rem;color:var(--color-neutral-400)">
         <span>Cuota <span class="num" style="color:var(--color-text)">${fmtPlain(l.cuota)}</span></span>
         <span>Saldo capital <span class="num" style="color:var(--color-accent-300)">${fmtPlain(saldo)}</span></span>
         <span>Progreso <span class="num" style="color:var(--color-text)">${l.cuotasPagadas}/${l.cuotas}</span></span>
@@ -3062,9 +3174,9 @@ window.calcEstimacion=async function(){
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <h5 style="margin:0">${label}</h5><span class="tag tag-neutral">${getConf(st.n)}</span>
       </div>
-      <div class="num" style="font-family:var(--font-heading);font-size:26px;margin-top:10px;color:${st.avgAhorro>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(st.avgAhorro)}</div>
-      <div style="font-size:11px;color:var(--color-neutral-500)">Ahorro promedio por ${unidad} (ingreso − gasto, sin sobrante)</div>
-      <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:12.5px;color:var(--color-neutral-400)">
+      <div class="num" style="font-family:var(--font-heading);font-size:1.625rem;margin-top:10px;color:${st.avgAhorro>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(st.avgAhorro)}</div>
+      <div style="font-size:0.6875rem;color:var(--color-neutral-500)">Ahorro promedio por ${unidad} (ingreso − gasto, sin sobrante)</div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:0.7813rem;color:var(--color-neutral-400)">
         <span style="display:flex;justify-content:space-between;gap:8px">Ingreso prom. <span class="num" style="color:var(--color-text)">${fmtPlain(st.avgIncome)}</span></span>
         <span style="display:flex;justify-content:space-between;gap:8px">Gasto prom. <span class="num" style="color:var(--color-text)">${fmtPlain(st.avgExp)}</span></span>
         <span style="display:flex;justify-content:space-between;gap:8px">Rango gasto <span class="num">${fmtPlain(st.minExp)} – ${fmtPlain(st.maxExp)}</span></span>
@@ -3119,8 +3231,8 @@ window.calcEstimacion=async function(){
         const fin=saldoHoy+st.avgIncome-st.avgExp;
         esperado=`<section class="stat">
           <div class="stat-lbl">Saldo esperado al cerrar ${MN[sig.m]} Q${sig.q}${sig.y!==ACTIVE.y?' '+sig.y:''}</div>
-          <div class="num" style="font-family:var(--font-heading);font-size:30px;margin-top:8px;color:${fin>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(fin)}</div>
-          <div style="font-size:12.5px;color:var(--color-neutral-400);margin-top:6px;line-height:1.5">
+          <div class="num" style="font-family:var(--font-heading);font-size:1.875rem;margin-top:8px;color:${fin>=0?'var(--color-accent)':'var(--st-cerrado)'}">${fmtSigned(fin)}</div>
+          <div style="font-size:0.7813rem;color:var(--color-neutral-400);margin-top:6px;line-height:1.5">
             Saldo de hoy en ${MN[ACTIVE.m]} Q${ACTIVE.q} <span class="num" style="color:var(--color-text)">${fmtSigned(saldoHoy)}</span>
             + ingreso promedio Q${sig.q} <span class="num" style="color:var(--color-text)">${fmtPlain(st.avgIncome)}</span>
             − gasto promedio Q${sig.q} <span class="num" style="color:var(--color-text)">${fmtPlain(st.avgExp)}</span>.
@@ -3135,7 +3247,7 @@ window.calcEstimacion=async function(){
   const years=[...new Set(Object.values(yoyByMonth).flatMap(o=>Object.keys(o).map(Number)))].sort((a,b)=>b-a);
   let yoy;
   if(years.length<2){
-    yoy=`<div style="padding:22px 18px;color:var(--color-neutral-500);font-size:13px">Aún no hay suficientes años de historial para comparar (se necesitan al menos 2 años con datos).</div>`;
+    yoy=`<div style="padding:22px 18px;color:var(--color-neutral-500);font-size:0.8125rem">Aún no hay suficientes años de historial para comparar (se necesitan al menos 2 años con datos).</div>`;
   } else {
     const [cur,prev]=years;
     const rows=[];
@@ -3151,12 +3263,12 @@ window.calcEstimacion=async function(){
     }
     yoy=rows.length
       ?`<div style="overflow-x:auto"><table class="table"><thead><tr><th style="padding-left:18px">Mes</th><th style="text-align:right">${cur}</th><th style="text-align:right">${prev}</th><th style="text-align:right;padding-right:18px">Var.</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
-      :`<div style="padding:22px 18px;color:var(--color-neutral-500);font-size:13px">Aún no hay meses con datos en ${cur} y ${prev} para comparar.</div>`;
+      :`<div style="padding:22px 18px;color:var(--color-neutral-500);font-size:0.8125rem">Aún no hay meses con datos en ${cur} y ${prev} para comparar.</div>`;
   }
 
   const anyData=stQ1.n||stQ2.n||stMes.n;
   body.innerHTML=anyData?`
-    ${Math.min(stQ1.n,stQ2.n)<3?`<div class="banner-accent"><i class="ph ph-info" style="font-size:16px"></i>Menos de 3 quincenas con historial — las estimaciones son orientativas.</div>`:''}
+    ${Math.min(stQ1.n,stQ2.n)<3?`<div class="banner-accent"><i class="ph ph-info" style="font-size:1rem"></i>Menos de 3 quincenas con historial — las estimaciones son orientativas.</div>`:''}
     ${esperado}
     <section class="grid3">${block('Promedio Q1',stQ1,'quincena')}${block('Promedio Q2',stQ2,'quincena')}${block('Mensual combinado',stMes,'mes')}</section>
     ${ins.length?`<section class="sec"><h4 style="margin:0 0 12px">Insights automáticos</h4>
@@ -3215,16 +3327,16 @@ window.runGlobalSearch=async function(){
   const total=found.reduce((a,i)=>a+(i.amount||0),0);
   const capped=found.slice(0,300);
   res.innerHTML=`<section class="sec-flush">
-    <div style="padding:14px 18px 6px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-500)">
+    <div style="padding:14px 18px 6px;font-size:0.6875rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-500)">
       ${found.length} resultado${found.length!==1?'s':''} · <span class="num">${fmtPlain(total)}</span>${found.length>300?' · mostrando 300':''}
     </div>
     <div style="overflow-x:auto"><table class="table">
       <thead><tr><th style="padding-left:18px">Período</th><th>Descripción</th><th>Categoría</th><th>Fecha</th><th style="text-align:right;padding-right:18px">Valor</th></tr></thead>
       <tbody>${capped.map(i=>`<tr>
-        <td style="padding-left:18px"><button class="btn btn-ghost" style="font-size:12.5px" onclick="_jumpToPeriod(${i._y},${i._mi},${i._q})">${MN_S[i._mi]} Q${i._q} '${String(i._y).slice(2)}</button></td>
-        <td>${esc(i.desc)}${i.note?`<span style="font-size:11px;color:var(--color-neutral-500);font-style:italic"> · ${esc(i.note)}</span>`:''}</td>
-        <td><span style="display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--color-neutral-300)"><span class="dot" style="background:${getCatColor(i.cat)}"></span>${esc(i.cat||'—')}</span></td>
-        <td class="num" style="color:var(--color-neutral-500);font-size:12px">${esc(i.date||'-')}</td>
+        <td style="padding-left:18px"><button class="btn btn-ghost" style="font-size:0.7813rem" onclick="_jumpToPeriod(${i._y},${i._mi},${i._q})">${MN_S[i._mi]} Q${i._q} '${String(i._y).slice(2)}</button></td>
+        <td>${esc(i.desc)}${i.note?`<span style="font-size:0.6875rem;color:var(--color-neutral-500);font-style:italic"> · ${esc(i.note)}</span>`:''}</td>
+        <td><span style="display:inline-flex;align-items:center;gap:7px;font-size:0.7188rem;color:var(--color-neutral-300)"><span class="dot" style="background:${getCatColor(i.cat)}"></span>${esc(i.cat||'—')}</span></td>
+        <td class="num" style="color:var(--color-neutral-500);font-size:0.75rem">${esc(i.date||'-')}</td>
         <td class="num" style="text-align:right;padding-right:18px;color:var(--color-accent-300)">${fmtPlain(i.amount)}</td>
       </tr>`).join('')}</tbody>
     </table></div>
@@ -3259,7 +3371,7 @@ window.renderCatsPanel=async function(){
     const noBorrar=enUso||!esPropia;
     return `<div class="cat-row" style="opacity:${c.activa?'1':'.55'}">
       <span class="dot" style="width:12px;height:12px;background:${getCatColor(c.nombre)}"></span>
-      <span style="flex:1;font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(c.nombre)}</span>
+      <span style="flex:1;font-size:0.8438rem;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(c.nombre)}</span>
       ${esPropia?'<span class="tag tag-accent">Propia</span>':''}
       ${enUso?'<span class="tag tag-neutral">En uso</span>':''}
       <button class="switch${c.activa?' on':''}" onclick="_toggleCat(${i},${!c.activa})" title="${c.activa?'Desactivar':'Activar'}"><span></span></button>
@@ -3303,7 +3415,7 @@ window.renderConfigPanel=async function(){
   if(pl)pl.innerHTML=CATS.map(c=>`
     <div style="display:flex;align-items:center;gap:10px;padding:5px 0">
       <span class="dot" style="width:9px;height:9px;background:${getCatColor(c)}"></span>
-      <span style="flex:1;font-size:12.5px;color:var(--color-neutral-300);min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(c)}</span>
+      <span style="flex:1;font-size:0.7813rem;color:var(--color-neutral-300);min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(c)}</span>
       <input class="input num pres-input" data-cat="${esc(c)}" type="text" inputmode="numeric" value="${PRESUPUESTOS[c]?fmtMoneyVal(PRESUPUESTOS[c]):''}" placeholder="Sin límite" style="width:130px" oninput="onMoneyInput(this)">
     </div>`).join('');
 
@@ -3317,13 +3429,17 @@ window.renderConfigPanel=async function(){
   // Instalación de la app
   renderInstallCard();
 
-  // Color de acento
-  const cur=lsGet('gq_accent','#9184d9');
+  // Apariencia y color de acento
+  const tema=lsGet('gq_tema','auto');
+  const to=document.getElementById('tema-opts');
+  if(to)to.innerHTML=TEMAS.map(t=>`
+    <button class="seg-opt${t.id===tema?' on':''}" aria-pressed="${t.id===tema}" onclick="pickTema('${t.id}')"><i class="ph ${t.icon}" aria-hidden="true"></i>${t.label}</button>`).join('');
+  const cur=acentoActual();
   const ao=document.getElementById('accent-opts');
   if(ao)ao.innerHTML=ACCENTS.map(a=>`
-    <button class="accent-opt${a.color===cur?' on':''}" onclick="pickAccent('${a.color}')">
-      <span style="width:16px;height:16px;border-radius:50%;background:${a.color}"></span>${a.label}
-      ${a.color===cur?'<i class="ph ph-check" style="font-size:13px"></i>':''}
+    <button class="accent-opt${a.id===cur?' on':''}" aria-pressed="${a.id===cur}" onclick="pickAccent('${a.id}')">
+      <span class="accent-muestra" style="--m-l:${a.l};--m-d:${a.d}"></span>${a.label}
+      ${a.id===cur?'<i class="ph ph-check" style="font-size:0.8125rem" aria-hidden="true"></i>':''}
     </button>`).join('');
 
   // Contadores
@@ -3337,7 +3453,7 @@ window.renderConfigPanel=async function(){
   if(ds)ds.innerHTML=[
     ['Períodos con datos',periodos],['Movimientos '+CY,movs],
     ['Categorías',CATS_OBJ.length],['Préstamos',prest.length],
-  ].map(([l,v])=>`<div class="stat"><div class="stat-lbl">${l}</div><div class="num" style="font-family:var(--font-heading);font-size:30px;margin-top:6px">${v}</div></div>`).join('');
+  ].map(([l,v])=>`<div class="stat"><div class="stat-lbl">${l}</div><div class="num" style="font-family:var(--font-heading);font-size:1.875rem;margin-top:6px">${v}</div></div>`).join('');
 
   // Zona de limpieza
   const ca=document.getElementById('clean-actions');
@@ -3349,8 +3465,8 @@ window.renderConfigPanel=async function(){
     {t:'Limpiar TODO',d:'Borra todos tus períodos en todos los años.',b:'Borrar todo',f:'cleanAll',danger:true},
   ].map(a=>`<div class="action-row">
       <div style="min-width:0">
-        <div style="font-size:13.5px">${a.t}</div>
-        <div style="font-size:12px;color:var(--color-neutral-500);margin-top:3px">${a.d}</div>
+        <div style="font-size:0.8438rem">${a.t}</div>
+        <div style="font-size:0.75rem;color:var(--color-neutral-500);margin-top:3px">${a.d}</div>
       </div>
       <button class="btn ${a.danger?'btn-danger':'btn-secondary'}" onclick="${a.f}()" style="flex:none">${a.b}</button>
     </div>`).join('');
@@ -3361,12 +3477,12 @@ function renderAjusteInfo(){
   const tot=document.getElementById('ajuste-total');
   if(tot)tot.textContent='Total '+(ajusteTotal()>=0?'+':'−')+fmtPlain(ajusteTotal());
   if(!el)return;
-  if(!AJUSTE_LISTA.length){el.innerHTML='<div style="font-size:12px;color:var(--color-neutral-500)">Sin nivelaciones registradas.</div>';return;}
+  if(!AJUSTE_LISTA.length){el.innerHTML='<div style="font-size:0.75rem;color:var(--color-neutral-500)">Sin nivelaciones registradas.</div>';return;}
   el.innerHTML=AJUSTE_LISTA.slice().reverse().map(e=>`
-    <div style="display:flex;align-items:center;gap:10px;padding:7px 11px;border-radius:7px;background:var(--color-bg);font-size:12px">
+    <div style="display:flex;align-items:center;gap:10px;padding:7px 11px;border-radius:7px;background:var(--color-bg);font-size:0.75rem">
       <span class="num" style="min-width:84px;color:var(--color-accent-300)">${e.monto>=0?'+':'−'}${fmtPlain(e.monto)}</span>
       <span style="flex:1;color:var(--color-neutral-400);min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(e.nota||'Sin descripción')}</span>
-      <span class="num" style="font-size:10.5px;color:var(--color-neutral-500);white-space:nowrap">${e.per?(p=>`${MN_S[p.m]} Q${p.q}`)(perDeKey(e.per))+' · ':''}${esc(e.fecha)}</span>
+      <span class="num" style="font-size:0.6875rem;color:var(--color-neutral-500);white-space:nowrap">${e.per?(p=>`${MN_S[p.m]} Q${p.q}`)(perDeKey(e.per))+' · ':''}${esc(e.fecha)}</span>
       <button class="btn btn-icon btn-ghost" onclick="quitarAjusteItem(${e.id})" title="Eliminar"><i class="ph ph-x"></i></button>
     </div>`).join('');
 }
@@ -3509,17 +3625,21 @@ function toast(msg,undoFn){
   clearTimeout(_toastTimer);
   const t=document.createElement('div');
   t.className='toast'; t.id='app-toast';
-  t.innerHTML=`<i class="ph ph-check-circle" style="color:var(--color-accent);font-size:16px"></i><span></span>`;
+  t.setAttribute('role','status');                     // se anuncia en lectores de pantalla
+  const enCapaSuperior='popover' in HTMLElement.prototype;
+  if(enCapaSuperior) t.setAttribute('popover','manual');
+  t.innerHTML=`<i class="ph ph-check-circle" style="color:var(--color-accent);font-size:1rem"></i><span></span>`;
   t.querySelector('span').textContent=msg;
   if(undoFn){
     const b=document.createElement('button');
     b.className='btn btn-ghost';
-    b.style.cssText='font-size:11px;letter-spacing:0.08em;text-transform:uppercase';
+    b.style.cssText='font-size:0.6875rem;letter-spacing:0.08em;text-transform:uppercase';
     b.textContent='Deshacer';
     b.onclick=async()=>{t.remove();await undoFn();};
     t.appendChild(b);
   }
   document.body.appendChild(t);
+  if(enCapaSuperior){ try{ t.showPopover(); }catch(e){} }
   _toastTimer=setTimeout(()=>t.remove(),undoFn?6000:3200);
 }
 window.toast=toast;
@@ -3532,11 +3652,10 @@ function askConfirm(title,desc,btnLabel,fn,destructive){
   const b=document.getElementById('confirm-btn');
   b.textContent=btnLabel||'Confirmar';
   b.className='btn '+(destructive?'btn-danger':'btn-primary');
-  document.getElementById('confirm-modal').style.display='grid';
+  document.getElementById('confirm-modal').showModal();
 }
-window.closeConfirm=function(ev){
-  if(ev&&ev.target!==ev.currentTarget)return;
-  document.getElementById('confirm-modal').style.display='none';
+window.closeConfirm=function(){
+  const d=document.getElementById('confirm-modal'); if(d.open)d.close();
   _confirmFn=null;
 };
 window.runConfirm=async function(){
@@ -3547,28 +3666,21 @@ window.runConfirm=async function(){
 
 // Diálogo con un campo numérico (abono a capital)
 function askInput(title,desc,label,btnLabel,fn){
-  const old=document.getElementById('input-modal');if(old)old.remove();
-  const el=document.createElement('div');
-  el.className='dialog-backdrop'; el.id='input-modal';
-  el.innerHTML=`<div class="dialog">
-    <div class="dialog-title">${esc(title)}</div>
+  const el=crearDialogo('input-modal',`
+    <h1 class="dialog-title">${esc(title)}</h1>
     <p class="dialog-body" style="margin:0">${esc(desc)}</p>
-    <div class="field"><label>${esc(label)}</label><input class="input num" id="ask-input-val" type="text" inputmode="numeric" placeholder="0" oninput="onMoneyInput(this)"></div>
+    <div class="field"><label for="ask-input-val">${esc(label)}</label><input class="input num" id="ask-input-val" type="text" inputmode="text" placeholder="0" oninput="onMoneyInput(this)" autofocus><div class="sum-preview"></div></div>
     <div class="dialog-actions">
       <button class="btn btn-secondary" id="ask-cancel">Cancelar</button>
       <button class="btn btn-primary" id="ask-ok">${esc(btnLabel)}</button>
-    </div>
-  </div>`;
-  el.onclick=(ev)=>{if(ev.target===el)el.remove();};
-  document.body.appendChild(el);
-  document.getElementById('ask-cancel').onclick=()=>el.remove();
-  document.getElementById('ask-ok').onclick=async()=>{
+    </div>`);
+  el.querySelector('#ask-cancel').onclick=()=>el.close();
+  el.querySelector('#ask-ok').onclick=async()=>{
     // evalMoney: el campo admite sumas ("100.000+50.000") como los demás montos
-    const v=evalMoney(document.getElementById('ask-input-val').value);
-    el.remove();
+    const v=evalMoney(el.querySelector('#ask-input-val').value);
+    el.close();
     await fn(v);
   };
-  setTimeout(()=>document.getElementById('ask-input-val')?.focus(),80);
 }
 
 window.showChangelog=function(){
@@ -3576,29 +3688,50 @@ window.showChangelog=function(){
     <div style="padding-bottom:12px">
       <div style="display:flex;align-items:baseline;gap:10px">
         <span class="tag tag-accent">v${v.ver}</span>
-        <span class="num" style="font-size:11px;color:var(--color-neutral-500)">${v.date}</span>
+        <span class="num" style="font-size:0.6875rem;color:var(--color-neutral-500)">${v.date}</span>
       </div>
-      <ul style="margin:8px 0 0;padding-left:18px;font-size:12.5px;color:var(--color-neutral-400);line-height:1.6">
+      <ul style="margin:8px 0 0;padding-left:18px;font-size:0.7813rem;color:var(--color-neutral-400);line-height:1.6">
         ${v.changes.map(c=>`<li>${esc(c)}</li>`).join('')}
       </ul>
     </div>`).join('');
-  document.getElementById('changelog-modal').style.display='grid';
+  document.getElementById('changelog-modal').showModal();
 };
-window.hideChangelog=function(ev){
-  if(ev&&ev.target!==ev.currentTarget)return;
-  document.getElementById('changelog-modal').style.display='none';
+window.hideChangelog=function(){
+  const d=document.getElementById('changelog-modal'); if(d.open)d.close();
 };
 
 // Cerrar diálogos con Escape
-document.addEventListener('keydown',e=>{
-  if(e.key!=='Escape')return;
-  ['edit-modal','changelog-modal','confirm-modal'].forEach(id=>{
-    const el=document.getElementById(id);
-    if(el&&el.style.display!=='none')el.style.display='none';
-  });
-  document.getElementById('input-modal')?.remove();
-  document.getElementById('plan-modal')?.remove();
-});
+// Esc y el gesto "atrás" los resuelve el <dialog> nativo. Aquí solo el cierre
+// al tocar fuera donde el navegador no soporta closedby (Safari), tal como
+// indica la guía: se compara la posición del puntero con el rectángulo del
+// diálogo (no event.target, que también es el diálogo en su propio relleno).
+function cierreFuera(d){
+  if('closedBy' in HTMLDialogElement.prototype) return;
+  const fuera=e=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
+  let afuera=false;
+  d.addEventListener('pointerdown',e=>{afuera=fuera(e);});
+  d.addEventListener('pointerup',e=>{if(afuera&&fuera(e))d.close();});
+}
+['edit-modal','changelog-modal','confirm-modal'].forEach(id=>{const d=document.getElementById(id);if(d)cierreFuera(d);});
+document.getElementById('confirm-modal')?.addEventListener('close',()=>{_confirmFn=null;});
+document.getElementById('edit-modal')?.addEventListener('close',()=>{_editCtx=null;});
+// Diálogo creado al vuelo (pregunta de monto, ayuda de instalación, planeación).
+// Se elimina del DOM al cerrarse.
+function crearDialogo(id,html,{clase='',ancho=''}={}){
+  document.getElementById(id)?.remove();
+  const d=document.createElement('dialog');
+  d.id=id; d.className='dialog'+(clase?' '+clase:'');
+  d.setAttribute('closedby','any');
+  if(ancho) d.style.setProperty('--dlg-w',ancho);
+  d.innerHTML=html;
+  const t=d.querySelector('.dialog-title');
+  if(t){ t.id=t.id||id+'-titulo'; d.setAttribute('aria-labelledby',t.id); }
+  d.addEventListener('close',()=>d.remove());
+  document.body.appendChild(d);
+  cierreFuera(d);
+  d.showModal();
+  return d;
+}
 
 // ══════════════════════════════════════════════════════════════════════
 //  PWA — instalación
@@ -3623,8 +3756,8 @@ function renderInstallCard(){
   if(!el)return;
   const box=(icon,text,extra)=>`<div class="action-row">
       <div style="display:flex;align-items:center;gap:12px;min-width:0">
-        <i class="${icon}" style="font-size:22px;color:var(--color-accent);flex:none"></i>
-        <div style="font-size:13px;color:var(--color-neutral-300);min-width:0">${text}</div>
+        <i class="${icon}" style="font-size:1.375rem;color:var(--color-accent);flex:none"></i>
+        <div style="font-size:0.8125rem;color:var(--color-neutral-300);min-width:0">${text}</div>
       </div>${extra||''}
     </div>`;
   if(isStandalone()){
@@ -3663,19 +3796,13 @@ window.showInstallHelp=function(){
            'O abre el menú <strong>⋮</strong> del navegador y elige <strong>Instalar Gastos GQ</strong>.',
            'Si no aparece, es porque la app <strong>ya está instalada</strong> en este equipo.'];
   }
-  const old=document.getElementById('install-help');if(old)old.remove();
-  const d=document.createElement('div');
-  d.className='dialog-backdrop'; d.id='install-help';
-  d.innerHTML=`<div class="dialog">
-    <div class="dialog-title">Cómo instalar la app</div>
-    <ol style="margin:0;padding-left:20px;font-size:13px;color:var(--color-neutral-300);line-height:1.7">
+  const d=crearDialogo('install-help',`
+    <h1 class="dialog-title">Cómo instalar la app</h1>
+    <ol style="margin:0;padding-left:20px;font-size:0.8125rem;color:var(--color-neutral-300);line-height:1.7">
       ${pasos.map(p=>`<li>${p}</li>`).join('')}
     </ol>
-    <div class="dialog-actions"><button class="btn btn-secondary" id="ih-close">Entendido</button></div>
-  </div>`;
-  d.onclick=e=>{if(e.target===d)d.remove();};
-  document.body.appendChild(d);
-  document.getElementById('ih-close').onclick=()=>d.remove();
+    <div class="dialog-actions"><button class="btn btn-primary" id="ih-close" autofocus>Entendido</button></div>`);
+  d.querySelector('#ih-close').onclick=()=>d.close();
 };
 
 window.installPWA=async()=>{
@@ -3700,7 +3827,7 @@ initPlaneacion({
   ajustes:()=>{const o={};for(const e of AJUSTE_LISTA) if(e.per) o[e.per]=(o[e.per]||0)+e.monto;return o;},
   esc, fmtPlain, toast, askConfirm, spinner, MN, MN_S,
   irAQuincena:(y,m,q)=>window._jumpToPeriod(y,m,q),
-  refrescarLateral:refrescarSaldoLateral,
+  refrescarLateral:refrescarSaldoLateral, crearDialogo,
 });
 
 if('serviceWorker' in navigator){

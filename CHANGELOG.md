@@ -4,6 +4,12 @@ Todos los cambios importantes de la app se documentan aquí. El detalle de cada 
 
 ---
 
+## [2.11.0] - 2026-12-07 — Diseño Apple (HIG) y Modern Web Guidance
+- Colores semánticos de iOS con modo claro y oscuro (sigue al sistema o se fija en Configuración), tipografía del sistema, componentes al estilo iOS.
+- Diálogos nativos (<dialog> + showModal), hojas inferiores en móvil, avisos en la capa superior.
+- Texto escalable (rem + meta text-scale), zoom permitido, objetivos táctiles de 44 pt, áreas seguras.
+- Contraste WCAG AA verificado en todas las pantallas, modos y acentos.
+
 ## [2.10.2] - 2026-11-30 — No arrastrar plata por quincenas vacías
 - Corrige 2.10.1: una quincena sin nada registrado (ni salario ni movimientos) corta la cadena; ya no aparece saldo que se gastó sin anotarse.
 - Una quincena sin salario pero con movimientos sigue en la cadena.
