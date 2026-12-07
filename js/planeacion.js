@@ -178,7 +178,7 @@ function resumenHTML(r) {
 function dialogoLista(tipo) {
   const g = E.resumen && E.resumen[tipo]; if (!g || !g.n) return;
   const hoy = hoyLocal();
-  abrir(`<div class="dialog-title">${tipo === 'vencidos' ? 'Pagos vencidos sin pagar' : `Por pagar en los próximos ${E.resumen.dias} días`}</div>
+  abrir(`<h1 class="dialog-title">${tipo === 'vencidos' ? 'Pagos vencidos sin pagar' : `Por pagar en los próximos ${E.resumen.dias} días`}</h1>
     <div class="plan-lista">${g.pagos.map(p => {
       const c = concepto(p.conceptoId);
       return `<div class="plan-pago${p.fecha < hoy ? ' plan-pago-venc' : ''}">
@@ -207,7 +207,7 @@ async function pintarAlertaPanel() {
   if (!document.body.contains(el)) return;            // el Panel se repintó mientras se cargaba
   if (!r.vencidos.n) { el.innerHTML = ''; return; }
   el.innerHTML = `<button class="banner-accent plan-alerta" data-ir-plan>
-    <i class="ph ph-warning" style="font-size:16px;flex:none"></i>
+    <i class="ph ph-warning" style="font-size:1rem;flex:none"></i>
     <span><strong>${r.vencidos.n} pago${r.vencidos.n !== 1 ? 's' : ''} programado${r.vencidos.n !== 1 ? 's' : ''} vencido${r.vencidos.n !== 1 ? 's' : ''}</strong> sin registrar · <span class="num">${A.fmtPlain(r.vencidos.total)}</span></span>
     <span class="plan-alerta-ir">Ver en Planeación <i class="ph ph-arrow-right"></i></span>
   </button>`;
@@ -217,7 +217,7 @@ async function pintarAlertaPanel() {
 function vacio() {
   return `<div class="sec plan-vacio">
     <h4 style="margin:0 0 6px">Arma tu flujo de caja</h4>
-    <p style="font-size:13px;color:var(--color-neutral-400);margin:0 0 14px">Cada <strong>concepto</strong> es una columna de la tabla: una cuota, el pago de las tarjetas, el fondo de emergencia… Luego programas los pagos con su fecha y la tabla muestra si el plan alcanza.</p>
+    <p style="font-size:0.8125rem;color:var(--color-neutral-400);margin:0 0 14px">Cada <strong>concepto</strong> es una columna de la tabla: una cuota, el pago de las tarjetas, el fondo de emergencia… Luego programas los pagos con su fecha y la tabla muestra si el plan alcanza.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn btn-primary" data-accion="conceptos-sugeridos"><i class="ph ph-magic-wand"></i> Empezar con conceptos sugeridos</button>
       <button class="btn btn-secondary" data-accion="conceptos">Crear los míos</button>
@@ -318,18 +318,20 @@ async function alClic(ev) {
 }
 
 // ── Diálogos ──────────────────────────────────────────────────────────
+// <dialog> nativo (el mismo de toda la app): foco atrapado, Esc, página inerte
+// detrás y, en móvil, hoja inferior. Se elimina solo al cerrarse.
 function abrir(html, alMontar) {
   cerrar();
-  const el = document.createElement('div');
-  el.className = 'dialog-backdrop'; el.id = 'plan-modal';
-  el.innerHTML = `<div class="dialog plan-dialog" role="dialog" aria-modal="true">${html}</div>`;
-  el.addEventListener('click', ev => { if (ev.target === el) cerrar(); });
-  document.body.appendChild(el);
+  const el = A.crearDialogo('plan-modal', html, { clase: 'plan-dialog' });
   if (alMontar) alMontar(el);
-  setTimeout(() => el.querySelector('input:not([type=hidden]),select')?.focus(), 60);
+  el.querySelector('input:not([type=hidden]),select')?.focus();
   return el;
 }
-function cerrar() { document.getElementById('plan-modal')?.remove(); }
+function cerrar() {
+  const d = document.getElementById('plan-modal');
+  if (!d) return;
+  if (d.open) d.close(); else d.remove();
+}
 const val = (el, sel) => el.querySelector(sel).value;
 
 // Celdas: los pagos de un concepto en una quincena (o mes)
@@ -360,7 +362,7 @@ function dialogoCelda(perK, cid) {
   const presup = c.tipo === 'presupuesto' && x && x.real
     ? `<p class="dialog-body" style="margin:0">Gastado a mano en ${f.mes ? 'el mes' : 'la quincena'} (sin contar pagos programados): <strong class="num">${num(x.monto)}</strong> de <span class="num">${num(x.presupuesto)}</span> presupuestados.</p>` : '';
   const destino = f.mes ? f.pers[0] : perK;
-  abrir(`<div class="dialog-title">${A.esc(c.nombre)} · ${f.mes ? A.MN[f.p.m] : nomPer(perK, true)}</div>
+  abrir(`<h1 class="dialog-title">${A.esc(c.nombre)} · ${f.mes ? A.MN[f.p.m] : nomPer(perK, true)}</h1>
     ${presup}
     <div class="plan-lista">${pagos.length ? pagos.map(fila).join('') : `<div class="empty" style="padding:14px">Sin ${c.tipo === 'presupuesto' ? 'presupuesto' : 'pagos'} en este período</div>`}</div>
     <div class="dialog-actions">
@@ -407,9 +409,9 @@ function dialogoPagar(id) {
   if (!p) return;
   if (p.estado === 'pagado') { desmarcar(id); return; }
   const c = concepto(p.conceptoId), hoy = hoyLocal();
-  abrir(`<div class="dialog-title">Registrar pago</div>
+  abrir(`<h1 class="dialog-title">Registrar pago</h1>
     <p class="dialog-body" style="margin:0"><strong>${A.esc(c ? c.nombre : 'Pago')}</strong>${p.nota ? ' · ' + A.esc(p.nota) : ''}<br>
-      <span style="font-size:12.5px;color:var(--color-neutral-400)">Programado para el ${fechaCorta(p.fecha)} por <span class="num">${A.fmtPlain(p.monto)}</span></span></p>
+      <span style="font-size:0.7813rem;color:var(--color-neutral-400)">Programado para el ${fechaCorta(p.fecha)} por <span class="num">${A.fmtPlain(p.monto)}</span></span></p>
     <div class="plan-form">
       <div class="field"><label>Monto real (COP)</label><input class="input num" type="text" inputmode="text" id="pg-monto" value="${A.esc(num(p.monto))}" oninput="onMoneyInput(this)"><div class="sum-preview"></div></div>
       <div class="field"><label>Fecha real</label><input class="input num" type="date" id="pg-fecha" value="${hoy}" max="${hoy}"></div>
@@ -553,7 +555,7 @@ function borrarPago(id) {
     A.toast(n === 0 ? 'Ese pago ya está marcado como pagado: desmárcalo primero' : n === 1 ? 'Pago eliminado' : `${n} pagos eliminados`);
     renderPlan();
   };
-  abrir(`<div class="dialog-title">Eliminar pago programado</div>
+  abrir(`<h1 class="dialog-title">Eliminar pago programado</h1>
     <p class="dialog-body" style="margin:0">${desc}.${p.serieId ? ` Es el pago ${p.serieN} de ${p.serieTotal} de una serie.` : ''}</p>
     <div class="dialog-actions">
       <button class="btn btn-secondary" data-accion="cerrar">Cancelar</button>
@@ -611,7 +613,7 @@ function dialogoPago(pago, pre = {}) {
       <div class="field plan-full"><label>Este es el pago ${pago.serieN} de ${pago.serieTotal} de una serie. Aplicar los cambios a:</label>
         <div class="seg plan-seg-full"><button type="button" class="seg-opt on" data-alcance="uno">Solo este pago</button><button type="button" class="seg-opt" data-alcance="siguientes">Este y los ${sig.length - 1} siguientes</button></div>
         <div class="plan-pista" id="pp-alcance"></div></div>` : '';
-  abrir(`<div class="dialog-title">${ed ? 'Editar pago programado' : 'Nuevo pago programado'}</div>
+  abrir(`<h1 class="dialog-title">${ed ? 'Editar pago programado' : 'Nuevo pago programado'}</h1>
     <div class="plan-form">
       <div class="field"><label>${ed ? 'Fecha programada' : 'Fecha (del primer pago, si se repite)'}</label><input class="input num" type="date" id="pp-fecha" value="${A.esc(p.fecha)}"><div class="plan-pista" id="pp-pista">${pistaPer(p.fecha)}</div></div>
       <div class="field"><label>Concepto (columna)</label><select class="input" id="pp-concepto">${opcionesConceptos(p.conceptoId)}</select></div>
@@ -732,7 +734,7 @@ function dialogoIngreso(pre = {}) {
       : `Se registra como <strong>ingreso proyectado</strong> de ${A.MN[p.m]} Q${p.q}. Deja de contar cuando registres el salario real en el Panel.`;
   };
   const f0 = pre.fecha || hoyLocal();
-  abrir(`<div class="dialog-title">Nuevo ingreso</div>
+  abrir(`<h1 class="dialog-title">Nuevo ingreso</h1>
     <div class="plan-form">
       <div class="field"><label>Fecha</label><input class="input num" type="date" id="pi-fecha" value="${A.esc(f0)}"></div>
       <div class="field"><label>Monto (COP)</label><input class="input num" type="text" inputmode="text" id="pi-monto" placeholder="0" oninput="onMoneyInput(this)"><div class="sum-preview"></div></div>
@@ -785,7 +787,7 @@ function dialogoIngresosPer(perK) {
   const real = f.real || f.income > 0
     ? `<div class="plan-pago"><div class="plan-pago-txt"><div>Salario registrado</div><div class="plan-pago-sub">Real · se edita en el Panel</div></div><span class="num">${num(f.income)}</span></div>
        ${f.extra ? `<div class="plan-pago"><div class="plan-pago-txt"><div>Ingresos adicionales</div><div class="plan-pago-sub">Real · se editan en el Panel</div></div><span class="num">${num(f.extra)}</span></div>` : ''}` : '';
-  abrir(`<div class="dialog-title">Ingreso · ${nomPer(perK, true)}</div>
+  abrir(`<h1 class="dialog-title">Ingreso · ${nomPer(perK, true)}</h1>
     <div class="plan-lista">${real}${lineasPlan || (real ? '' : '<div class="empty" style="padding:14px">Sin ingresos en esta quincena</div>')}</div>
     <div class="dialog-actions">
       ${f.real ? '<button class="btn btn-secondary" data-accion="panel">Abrir en el Panel</button>' : ''}
@@ -830,7 +832,7 @@ function dialogoConceptos() {
       <button class="switch${c.activo !== false ? ' on' : ''}" data-accion="activo" title="${c.activo !== false ? 'Desactivar' : 'Activar'}"><span></span></button>
       ${usados.has(c.id) ? '' : '<button class="btn btn-icon btn-ghost" data-accion="borrar" title="Eliminar" style="color:var(--color-neutral-400)"><i class="ph ph-trash"></i></button>'}
     </div>`;
-  abrir(`<div class="dialog-title">Conceptos (columnas)</div>
+  abrir(`<h1 class="dialog-title">Conceptos (columnas)</h1>
     <p class="dialog-body" style="margin:0">Un concepto con pagos no se puede borrar: desactívalo para ocultarlo de las nuevas quincenas.</p>
     <div class="plan-lista">${lista.map(fila).join('') || '<div class="empty" style="padding:14px">Aún no hay conceptos</div>'}</div>
     <div class="plan-form plan-form-c" id="pc-form">
