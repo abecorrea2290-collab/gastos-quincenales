@@ -4,6 +4,10 @@ Todos los cambios importantes de la app se documentan aquí. El detalle de cada 
 
 ---
 
+## [2.11.2] - 2026-12-07 — Barra superior nítida en iPhone
+- Sin viewport-fit=cover: la app empieza debajo de la barra de estado y el efecto de borde de iOS ya no difumina la primera fila.
+- theme-color igual al color de la barra superior.
+
 ## [2.11.1] - 2026-12-07 — Zonas seguras en móvil
 - La barra superior respeta el notch y la barra de estado; antes quedaba tapada por la hora.
 - El contenido deja espacio para la barra de gestos debajo de la navegación.

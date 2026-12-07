@@ -2,11 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="text-scale" content="scale">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F9F9F9">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161618">
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="mobile-web-app-capable" content="yes">
@@ -28,7 +28,7 @@ try{var t=localStorage.getItem('gq_tema');if(t==='light'||t==='dark')document.do
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.11.1</title>
+<title>Gastos GQ v2.11.2</title>
 <style>
 /* ══════════════════════════════════════════════════════════════════════
    SISTEMA DE DISEÑO — basado en las Human Interface Guidelines de Apple
@@ -1119,6 +1119,10 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='var(--st-cerrado)', ST_ACTIVO='var(--st-activo)', ST_PROXIMO='var(--st-proximo)';
 
 const CHANGELOG=[
+  { ver:'2.11.2', date:'2026-12-07', changes:[
+    'iPhone: la app empieza debajo de la hora; la fila de Quincenal/Mensual y el año ya no se ve borrosa.',
+    'La franja de la hora toma el color de la barra superior.'
+  ]},
   { ver:'2.11.1', date:'2026-12-07', changes:[
     'Móvil: la barra superior ya no queda debajo de la hora y el notch del teléfono.',
     'Móvil: el final de cada pantalla deja espacio para la barra de gestos.'
@@ -1890,7 +1894,7 @@ function aplicarTema(t){
   document.documentElement.style.colorScheme=forzado?t:'';
   document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{
     const claro=(m.getAttribute('media')||'').includes('light');
-    m.setAttribute('content',forzado?(t==='dark'?'#000000':'#F2F2F7'):(claro?'#F2F2F7':'#000000'));
+    m.setAttribute('content',forzado?(t==='dark'?'#161618':'#F9F9F9'):(claro?'#F9F9F9':'#161618'));
   });
 }
 window.pickTema=function(t){
