@@ -1,0 +1,634 @@
+/* ══════════════════════════════════════════════════════════════════════
+   SISTEMA DE DISEÑO — versión portable
+   Extraído de Gastos GQ v2.11.2 · 2026-12-07
+
+   Basado en las Human Interface Guidelines de Apple (colores semánticos de
+   iOS, escala tipográfica, controles) y en Modern Web Guidance de Chrome
+   (color-scheme + light-dark(), <dialog> nativo, tamaños de toque, texto
+   escalable).
+
+   CÓMO USARLO EN OTRA APP
+   1. Copia este archivo y enlázalo: <link rel="stylesheet" href="sistema-diseno.css">
+   2. Copia los <meta> y el script anti-parpadeo de sistema-diseno.md §1.
+   3. Los iconos son Phosphor (clases .ph .ph-nombre). Si usas otra familia,
+      solo cambia el <link>; ninguna regla de aquí depende de Phosphor.
+   4. Para el selector de acento y el de apariencia, copia los dos fragmentos
+      de JS de sistema-diseno.md §7.
+
+   QUÉ NO ESTÁ AQUÍ (es propio de Gastos GQ, no del sistema)
+   La tabla de planeación, el selector de quincenas, la dona SVG y la paleta
+   de categorías. Se documentan en sistema-diseno.md §8 por si hacen falta.
+
+   NOMENCLATURA
+   Los keyframes llevan prefijo "ui-" para no chocar con los de la app.
+   ══════════════════════════════════════════════════════════════════════ */
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   1 · TOKENS
+   Los nombres son SEMÁNTICOS, no literales: cada uno resuelve a un valor
+   claro u oscuro según el esquema. "neutral-100" es siempre el texto de más
+   contraste y "neutral-900" el relleno más suave, en AMBOS modos. Por eso
+   no hace falta un bloque de overrides para el modo oscuro: no existe.
+   ══════════════════════════════════════════════════════════════════════ */
+:root{
+  color-scheme:light dark;
+
+  /* ── Tinte (color de acento) ──────────────────────────────────────
+     Estas seis variables son el único punto de entrada del color de marca.
+     applyAccent() las reescribe en :root y todo lo demás se recalcula solo.
+     -l = modo claro, -d = modo oscuro.
+     Verificados con WCAG: texto ≥ 4.5:1 sobre las superficies, y el texto
+     del botón relleno ≥ 4.5:1 sobre ese relleno. */
+  --tint-l:#4F4CD1;      --tint-d:#7D7AFF;
+  --tint-fill-l:#4F4CD1; --tint-fill-d:#625FC7;
+  --on-tint-l:#FFFFFF;   --on-tint-d:#FFFFFF;
+
+  /* ── Fondos (iOS: systemGroupedBackground → secondary → tertiary) ── */
+  --color-bg:light-dark(#F2F2F7,#000000);
+  --color-surface:light-dark(#FFFFFF,#1C1C1E);
+  --color-surface-2:light-dark(#F2F2F7,#2C2C2E);
+  --color-sidebar:light-dark(#EBEBF0,#121214);
+
+  /* Material de barras fijas: casi opaco a propósito. El desenfoque real en
+     barras fijas da tirones en iOS (ver §6 y la nota de .topbar). */
+  --color-material:light-dark(rgb(249 249 249 / .94),rgb(22 22 24 / .94));
+  /* El mismo material, totalmente opaco: es con el que se sustituye en móvil */
+  --color-material-opaco:light-dark(#F9F9F9,#161618);
+
+  --color-text:light-dark(#000000,#FFFFFF);
+  --color-divider:light-dark(rgb(60 60 67 / .22),rgb(84 84 88 / .6));
+  --color-fill:light-dark(rgb(118 118 128 / .12),rgb(118 118 128 / .24));
+  --color-fill-strong:light-dark(rgb(118 118 128 / .2),rgb(118 118 128 / .36));
+
+  /* ── Escala de grises semántica (100 = más contraste) ──────────────
+     100–500 son aptos para TEXTO (≥ 4.5:1 sobre fondo y sobre tarjeta).
+     600 en adelante es decorativo: bordes, iconos apagados, marcas de agua.
+     Usar 600 para texto es el error más fácil de cometer con esta escala. */
+  --color-neutral-100:light-dark(#1C1C1E,#F2F2F7);
+  --color-neutral-200:light-dark(#2C2C2E,#E5E5EA);
+  --color-neutral-300:light-dark(#3A3A3C,#D1D1D6);
+  --color-neutral-400:light-dark(#48484A,#AEAEB2);
+  --color-neutral-500:light-dark(#636366,#98989D);
+  --color-neutral-600:light-dark(#8E8E93,#636366);
+  --color-neutral-700:light-dark(#AEAEB2,#48484A);
+  --color-neutral-800:light-dark(#D1D1D6,#3A3A3C);
+  --color-neutral-900:light-dark(#E5E5EA,#2C2C2E);
+
+  /* ── Acento y su escala ────────────────────────────────────────────
+     100–300 = texto sobre fondos tintados · 700–900 = fondos tintados.
+     Todo se deriva del tinte, así que cambiar el acento cambia la app entera.
+     accent-fill es el relleno del botón primario: en oscuro es más apagado
+     que el acento puro, porque el acento vivo en bloque grande deslumbra. */
+  --color-accent:light-dark(var(--tint-l),var(--tint-d));
+  --color-accent-fill:light-dark(var(--tint-fill-l),var(--tint-fill-d));
+  --color-on-accent:light-dark(var(--on-tint-l),var(--on-tint-d));
+  --color-accent-100:light-dark(color-mix(in srgb,var(--tint-l) 55%,#000),color-mix(in srgb,var(--tint-d) 18%,#fff));
+  --color-accent-200:light-dark(color-mix(in srgb,var(--tint-l) 70%,#000),color-mix(in srgb,var(--tint-d) 38%,#fff));
+  --color-accent-300:light-dark(color-mix(in srgb,var(--tint-l) 85%,#000),color-mix(in srgb,var(--tint-d) 62%,#fff));
+  --color-accent-400:var(--color-accent);
+  --color-accent-500:var(--color-accent);
+  --color-accent-600:var(--color-accent);
+  --color-accent-700:light-dark(color-mix(in srgb,var(--tint-l) 32%,#fff),color-mix(in srgb,var(--tint-d) 50%,#1C1C1E));
+  --color-accent-800:light-dark(color-mix(in srgb,var(--tint-l) 18%,#fff),color-mix(in srgb,var(--tint-d) 32%,#1C1C1E));
+  --color-accent-900:light-dark(color-mix(in srgb,var(--tint-l) 10%,#fff),color-mix(in srgb,var(--tint-d) 20%,#1C1C1E));
+
+  /* ── Estados (verde/rojo/gris/naranja del sistema, versiones legibles) ──
+     Los valores de iOS puros (#34C759, #FF3B30) NO pasan contraste sobre
+     fondo claro. Estos son las variantes oscurecidas para modo claro. */
+  --st-ok:light-dark(#1E7B34,#30D158);        /* éxito, activo, al día     */
+  /* El rojo claro es #B3000F y no el #D70015 de iOS: el botón .btn-danger
+     pinta este mismo rojo SOBRE un tinte del 12% de sí mismo, y con #D70015
+     ese caso se quedaba en 4.3:1. Medido sobre el botón, no sobre blanco. */
+  --st-error:light-dark(#B3000F,#FF6961);     /* error, vencido, negativo  */
+  --st-idle:light-dark(#8E8E93,#8E8E93);      /* inactivo, pendiente       */
+  --st-warn:light-dark(#B25000,#FF9F0A);      /* aviso, excedido           */
+  --st-ok-fill:light-dark(#34C759,#30D158);   /* relleno de interruptor    */
+
+  /* ── Tipografía del sistema ────────────────────────────────────────
+     Sin fuente web: SF en Apple, Segoe en Windows, Roboto en Android.
+     Cero bytes de descarga y cada plataforma se ve nativa. */
+  --font-heading:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-heading-weight:600;
+  --font-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+
+  /* ── Espaciado y radios ───────────────────────────────────────────
+     En rem, para que todo crezca con el tamaño de texto del sistema. */
+  --space-1:.1875rem; --space-2:.375rem; --space-3:.5rem;
+  --space-4:.75rem;   --space-6:1rem;    --space-8:1.5rem;
+  --radius-sm:6px; --radius-md:10px; --radius-lg:16px;
+
+  /* ── Sombras ───────────────────────────────────────────────────────
+     En claro, sombra suave. En oscuro, un filo de luz: sobre negro una
+     sombra no se ve, así que lo que separa la tarjeta del fondo es el anillo. */
+  --color-ring:light-dark(rgb(0 0 0 / .04),rgb(255 255 255 / .07));
+  --color-shadow:light-dark(rgb(0 0 0 / .08),rgb(0 0 0 / .5));
+  --shadow-sm:0 0 0 1px var(--color-ring),0 1px 2px var(--color-shadow);
+  --shadow-md:0 0 0 1px var(--color-ring),0 8px 24px var(--color-shadow);
+  --shadow-lg:0 0 0 1px var(--color-ring),0 20px 48px var(--color-shadow);
+
+  /* Pulgar del control segmentado: no es una superficie del sistema, es el
+     "botón físico" que se desliza sobre la pista, y por eso tiene color
+     propio. Vive aquí y no suelto en .seg-opt.on para que se cumpla la regla
+     general: todo light-dark() está en los tokens de :root, nunca dentro de
+     una regla de componente. */
+  --seg-thumb:light-dark(#FFFFFF,#636366);
+
+  /* ── Tamaño mínimo de toque: 24 px con ratón, 44 pt en pantalla táctil ── */
+  --target:24px;
+}
+@media (pointer:coarse){ :root{ --target:44px } }
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   2 · BASE
+   ══════════════════════════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box}
+
+html{
+  background:var(--color-bg);
+  accent-color:var(--color-accent);          /* casillas y radios nativos */
+  /* Que lo enfocado no quede tapado por la barra inferior del móvil */
+  scroll-padding-bottom:calc(4.5rem + env(safe-area-inset-bottom,0px));
+}
+html,body{margin:0}
+body{
+  background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);
+  line-height:1.47;font-weight:400;overflow-wrap:break-word;
+  -webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;
+  font-synthesis-weight:none;                /* nada de negritas sintéticas */
+}
+
+/* Escala tipográfica de Apple (Large Title 34 · Title 28/22/20 · Headline 17)
+   expresada en rem, para que siga al tamaño de texto del sistema. */
+h1,h2,h3,h4,h5,h6{
+  font-family:var(--font-heading);font-weight:var(--font-heading-weight);
+  line-height:1.15;letter-spacing:-0.01em;margin:0 0 var(--space-2);text-wrap:balance;
+}
+h1{font-size:2.125rem;font-weight:700;letter-spacing:-0.022em}
+h2{font-size:1.75rem;font-weight:700}
+h3{font-size:1.375rem}
+h4{font-size:1.25rem}
+h5{font-size:1.0625rem}
+h6{font-size:.8125rem;letter-spacing:0.06em;text-transform:uppercase;color:var(--color-neutral-500)}
+p{margin:0 0 var(--space-3);text-wrap:pretty}
+
+a{color:var(--color-accent);text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+img{display:block;max-width:100%}
+
+/* Anillo de foco visible SOLO con teclado. El acento cumple 3:1 en ambos modos. */
+:focus{outline:none}
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{
+  outline:2px solid var(--color-accent);outline-offset:2px;
+}
+::selection{background:color-mix(in srgb, var(--color-accent) 28%, transparent)}
+
+/* Cifras: tabulares, para que no bailen al actualizarse, y sin partir el signo */
+.num{font-variant-numeric:tabular-nums;font-feature-settings:'tnum';white-space:nowrap}
+
+:root{scrollbar-color:var(--color-neutral-600) transparent}
+.hide-sb{scrollbar-width:none}
+.hide-sb::-webkit-scrollbar{display:none}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   3 · CONTROLES
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── BOTONES ───────────────────────────────────────────────────────────
+   Criterio HIG: relleno para la acción principal, gris para las secundarias,
+   simple (solo texto) para acciones terciarias. Una sola acción rellena por
+   pantalla. */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:.375rem;
+  cursor:pointer;text-decoration:none;user-select:none;
+  font-family:var(--font-body);font-weight:600;
+  font-size:.9375rem;line-height:1.2;color:var(--color-accent);
+  background:transparent;border:0;
+  min-block-size:max(2.25rem,var(--target));padding:.4375rem 1rem;
+  border-radius:999px;
+  transition:background-color 120ms ease,opacity 120ms ease,scale 120ms ease;
+}
+.btn:disabled{opacity:0.4;cursor:not-allowed}
+.btn i{font-size:1.125em}
+
+.btn-primary{background:var(--color-accent-fill);color:var(--color-on-accent)}
+.btn-primary:hover:not(:disabled){background:color-mix(in srgb, var(--color-accent-fill) 88%, var(--color-text))}
+
+/* El texto va un tono más claro (oscuro) o más profundo (claro) que el acento
+   puro: sobre las filas internas el acento puro se quedaba en 3.8:1. */
+.btn-secondary{background:var(--color-fill);color:var(--color-accent-300)}
+.btn-secondary:hover:not(:disabled){background:var(--color-fill-strong)}
+
+.btn-ghost{padding-inline:.5rem}
+.btn-ghost:hover:not(:disabled){background:var(--color-fill)}
+
+.btn-icon{inline-size:max(2.25rem,var(--target));block-size:max(2.25rem,var(--target));padding:0;border-radius:50%}
+
+.btn-danger{background:color-mix(in srgb, var(--st-error) 12%, transparent);color:var(--st-error)}
+.btn-danger:hover:not(:disabled){background:color-mix(in srgb, var(--st-error) 20%, transparent)}
+
+
+/* ── FORMULARIOS ───────────────────────────────────────────────────────
+   Campos rellenos y sin borde, como iOS. El borde transparente está para que
+   el campo no cambie de tamaño cuando un estado le ponga uno. */
+.field > label{
+  display:block;font-size:.8125rem;font-weight:500;margin-bottom:.3125rem;
+  color:var(--color-neutral-500);
+}
+.input{
+  width:100%;min-block-size:max(2.5rem,var(--target));padding:.5rem .75rem;font:inherit;
+  font-size:1rem;color:var(--color-text);caret-color:var(--color-accent);
+  background:var(--color-fill);
+  border:1px solid transparent;border-radius:var(--radius-md);
+  -webkit-appearance:none;appearance:none;
+  transition:background-color 120ms ease,box-shadow 120ms ease;
+}
+/* Flecha del desplegable dibujada en SVG: la nativa no se puede teñir */
+select.input{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238E8E93' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right .75rem center;padding-right:2rem;
+}
+.input:hover{background-color:var(--color-fill-strong)}
+.input:focus-visible{
+  outline:none;background-color:var(--color-surface);
+  box-shadow:0 0 0 2px var(--color-accent),0 0 0 5px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+.input::placeholder{color:var(--color-neutral-600)}
+/* :user-invalid y no :invalid — el error aparece cuando la persona ya tocó el
+   campo, no mientras lo está escribiendo por primera vez. */
+.input:user-invalid{box-shadow:0 0 0 2px var(--st-error)}
+
+
+/* ── CONTROL SEGMENTADO (iOS) ──────────────────────────────────────────
+   Para 2–4 opciones excluyentes que caben en una línea. Más opciones, o
+   etiquetas largas: usa un <select class="input">. */
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--color-fill)}
+.seg-opt{
+  display:inline-flex;align-items:center;justify-content:center;gap:.375rem;
+  min-block-size:max(1.75rem,calc(var(--target) - 4px));padding:.3125rem .875rem;
+  font-size:.8125rem;font-weight:500;cursor:pointer;
+  background:none;border:0;border-radius:7px;color:var(--color-text);font-family:inherit;
+  transition:background-color 160ms ease,box-shadow 160ms ease;
+}
+/* La pastilla activa es el "pulgar" físico del control: color propio que
+   contrasta con la pista en ambos modos. Sale de --seg-thumb. */
+.seg-opt.on{background:var(--seg-thumb);font-weight:600;box-shadow:0 3px 8px rgb(0 0 0 / .12),0 0 0 .5px rgb(0 0 0 / .04)}
+.seg-opt:not(.on):hover{background:var(--color-fill)}
+
+
+/* ── INTERRUPTOR ───────────────────────────────────────────────────────
+   Medidas exactas del de iOS (51×31). Para activar/desactivar algo en el
+   acto; si hace falta confirmar, usa una casilla y un botón. */
+.switch{
+  width:51px;height:31px;border-radius:31px;border:0;cursor:pointer;
+  position:relative;flex:none;background:var(--color-fill-strong);
+  transition:background-color 200ms ease;
+}
+.switch::after{
+  content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 4px rgb(0 0 0 / .2);
+  transition:transform 200ms cubic-bezier(.32,.72,0,1);
+}
+.switch[aria-checked="true"]{background:var(--st-ok-fill)}
+.switch[aria-checked="true"]::after{transform:translateX(20px)}
+
+
+/* ── ETIQUETAS ─────────────────────────────────────────────────────────  */
+.tag{display:inline-flex;align-items:center;gap:.25rem;font-size:.75rem;font-weight:600;padding:.1875rem .5625rem;border-radius:999px}
+.tag-accent{background:var(--color-accent-800);color:var(--color-accent-100)}
+.tag-neutral{background:var(--color-fill);color:var(--color-neutral-300)}
+.tag-outline{box-shadow:inset 0 0 0 1px var(--color-accent);color:var(--color-accent)}
+
+/* Pastilla pulsable (filtro, favorito, elección rápida) */
+.chip{
+  display:inline-flex;align-items:center;gap:.4375rem;
+  padding:.3125rem .75rem;border-radius:999px;
+  border:1px solid transparent;background:var(--color-fill);
+  color:var(--color-neutral-300);font:inherit;font-size:.7188rem;cursor:pointer;
+  min-block-size:max(1.75rem,var(--target));
+}
+.chip.on{background:var(--color-accent-800);color:var(--color-accent-100);border-color:var(--color-accent)}
+.chip-add{border:1px dashed var(--color-neutral-700);background:transparent;color:var(--color-neutral-500)}
+
+/* Punto de color para leyendas y estados */
+.dot{width:7px;height:7px;border-radius:50%;flex:none;display:inline-block}
+
+
+/* ── TABLAS ────────────────────────────────────────────────────────────
+   Separadores finos, cabecera en versalitas. Como las listas de iOS.
+   En móvil, conviértelas en tarjetas: ver §6. */
+.table{width:100%;border-collapse:collapse;font-size:.9375rem}
+.table th{
+  text-align:left;font-size:.75rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;
+  color:var(--color-neutral-500);
+  padding:var(--space-3);border-bottom:1px solid var(--color-divider);
+}
+.table td{padding:var(--space-3);border-bottom:1px solid var(--color-divider)}
+.table tbody tr:last-child td{border-bottom:0}
+.table tbody tr:hover{background:color-mix(in srgb, var(--color-text) 3%, transparent)}
+
+
+/* ── DIÁLOGOS ──────────────────────────────────────────────────────────
+   <dialog> nativo abierto con showModal(). El navegador regala foco atrapado,
+   Esc, el gesto "atrás" de Android, la página inerte detrás y la capa superior
+   (así que NO hace falta z-index, ni un backdrop propio, ni atrapar el foco a
+   mano). En móvil se presentan como hoja inferior, igual que las de iOS.
+   Ancho por diálogo: <dialog class="dialog" style="--dlg-w:35rem"> */
+dialog.dialog{
+  border:0;padding:1.25rem;margin:auto;
+  inline-size:min(var(--dlg-w,28rem),calc(100% - 2rem));
+  max-block-size:calc(100dvh - 2rem);overflow:auto;
+  color:var(--color-text);background:var(--color-surface);
+  border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);
+}
+dialog.dialog[open]{display:flex;flex-direction:column;gap:var(--space-4)}
+dialog.dialog:modal{overscroll-behavior:contain}
+dialog.dialog::backdrop{background:rgb(0 0 0 / .4);overflow:hidden;overscroll-behavior:contain}
+.dialog-title{font-family:var(--font-heading);font-weight:600;font-size:1.25rem;margin:0;text-wrap:balance}
+.dialog-body{font-size:.9375rem;color:var(--color-neutral-400)}
+.dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-2)}
+
+@media (max-width:720px){
+  dialog.dialog{
+    margin:auto 0 0;inline-size:100%;max-inline-size:100%;max-block-size:92dvh;
+    border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom:calc(1.25rem + env(safe-area-inset-bottom,0px));
+  }
+  /* Asa de la hoja */
+  dialog.dialog::before{
+    content:"";align-self:center;inline-size:2.25rem;block-size:5px;
+    border-radius:3px;background:var(--color-neutral-700);margin:-.5rem 0 -.25rem;
+  }
+  /* En vertical, la acción principal queda abajo y a mano */
+  .dialog-actions{flex-direction:column-reverse}
+  .dialog-actions .btn{inline-size:100%}
+}
+
+
+/* ── AVISO FLOTANTE (toast) ────────────────────────────────────────────
+   Es un popover="manual": vive en la capa superior, así se ve también encima
+   de un diálogo modal abierto. Con position:fixed quedaba tapado detrás. */
+.toast{
+  position:fixed;inset:auto auto 22px 50%;margin:0;transform:translateX(-50%);z-index:80;
+  display:flex;align-items:center;gap:10px;padding:10px 12px 10px 18px;
+  border:0;border-radius:999px;
+  color:var(--color-text);background:var(--color-material);box-shadow:var(--shadow-md);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  font-size:.875rem;font-weight:500;max-width:min(92vw,32rem);overflow:visible;
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   4 · CONTENEDORES
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Tarjeta: la unidad de agrupación. Todo el contenido vive dentro de una. */
+.card{padding:16px 18px;border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
+/* Variante sin relleno, para que una tabla o lista llegue hasta el borde */
+.card-flush{border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm);overflow:hidden}
+
+/* Cabecera plegable: es un <button>, no un <div> con onclick */
+.card-head{
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;
+  background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit;text-align:left;
+}
+.card-head h4{margin:0}
+.card-chevron{flex:none;color:var(--color-neutral-500);font-size:1rem;transition:transform 200ms}
+.card-head[aria-expanded="false"] .card-chevron{transform:rotate(-90deg)}
+.card-content{margin-top:12px}
+
+/* Cifra con su etiqueta */
+.stat{padding:14px 16px;border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.stat-lbl{display:flex;align-items:center;gap:7px;font-size:.75rem;font-weight:500;letter-spacing:0.04em;text-transform:uppercase;color:var(--color-neutral-500)}
+.stat-val{font-family:var(--font-heading);font-weight:600;font-size:1.5rem;letter-spacing:-0.02em;margin-top:8px}
+
+/* Cifra protagonista de la pantalla. clamp() para que no desborde en móvil. */
+.hero-num{
+  font-family:var(--font-heading);font-weight:700;
+  font-size:clamp(2.25rem,1.5rem + 2.5vw,3.25rem);
+  letter-spacing:-0.03em;line-height:1.05;margin:8px 0 10px;
+}
+
+/* Fila de acción dentro de una tarjeta (texto a la izquierda, botón a la derecha) */
+.action-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;border-radius:var(--radius-md);background:var(--color-surface-2)}
+/* Fila compacta clave–valor */
+.row-mini{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 11px;border-radius:var(--radius-md);background:var(--color-surface-2);font-size:.7813rem}
+/* Nota destacada con filo de acento */
+.note{padding:11px 14px;border-radius:var(--radius-md);background:var(--color-surface-2);box-shadow:inset 3px 0 0 var(--color-accent);font-size:.7813rem;color:var(--color-neutral-300)}
+/* Banner tintado */
+.banner{display:flex;align-items:center;gap:9px;padding:10px 14px;border-radius:var(--radius-md);background:var(--color-accent-900);color:var(--color-accent-200);font-size:.7813rem}
+/* Estado vacío */
+.empty{padding:34px;text-align:center;color:var(--color-neutral-500);font-size:.8125rem}
+
+/* Barra de progreso */
+.bar-track{height:8px;border-radius:4px;background:var(--color-neutral-900);overflow:hidden}
+.bar-fill{height:100%;transition:width 300ms}
+
+/* Rejillas. minmax(0,1fr) y no 1fr: sin el 0 el contenido ancho desborda. */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.grid-auto{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   5 · SHELL (barra lateral en escritorio · barra inferior en móvil)
+   El corte está en 1080px: por debajo desaparece la lateral y aparece la
+   inferior. Es un cambio de navegación, no solo de ancho.
+   ══════════════════════════════════════════════════════════════════════ */
+.shell{display:flex;min-height:100vh;min-height:100dvh;background:var(--color-bg);color:var(--color-text);font-family:var(--font-body)}
+
+/* ── Barra lateral ──────────────────────────────────────────────────── */
+.sb{
+  width:216px;flex:none;position:sticky;top:0;height:100vh;height:100dvh;
+  display:flex;flex-direction:column;gap:18px;padding:18px 12px;
+  background:var(--color-sidebar);
+  transition:width 220ms cubic-bezier(.4,0,.2,1);
+}
+/* Plegada: rail de iconos */
+.sb.collapsed{width:64px;padding-left:8px;padding-right:8px}
+.sb.collapsed .sb-brand{flex-direction:column;justify-content:center;gap:12px;padding:0}
+.sb.collapsed .sb-brand-txt,
+.sb.collapsed .sb-item span.lbl{display:none}
+.sb.collapsed .sb-item{justify-content:center;padding:9px 0}
+.sb.collapsed .sb-toggle{margin-left:0}
+
+/* El botón de plegado va DENTRO de la cabecera. Colgarlo del borde con
+   right:-Npx lo mete bajo la barra superior fija, que lo recorta. */
+.sb-toggle{
+  margin-left:auto;flex:none;
+  width:32px;height:32px;padding:0;border-radius:9px;
+  display:grid;place-items:center;cursor:pointer;
+  background:var(--color-surface);color:var(--color-neutral-300);
+  border:1px solid var(--color-divider);font:inherit;box-shadow:var(--shadow-sm);
+  transition:background 140ms,color 140ms,border-color 140ms;
+}
+.sb-toggle:hover{background:var(--color-accent);color:var(--color-on-accent);border-color:var(--color-accent)}
+.sb-toggle i{font-size:17px;transition:transform 220ms cubic-bezier(.4,0,.2,1)}
+.sb.collapsed .sb-toggle i{transform:rotate(180deg)}
+
+.sb-brand{display:flex;align-items:center;gap:10px;padding:0 8px}
+.sb-brand img{width:36px;height:36px;border-radius:10px}
+.sb-brand-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.sb-brand-name{font-family:var(--font-heading);font-weight:500;font-size:.9375rem}
+.sb-brand-sub{font-size:.6875rem;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-500)}
+
+.sb-nav{display:flex;flex-direction:column;gap:1px}
+.sb-item{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;
+  border:0;background:none;cursor:pointer;font:inherit;font-size:.8438rem;
+  color:var(--color-neutral-400);text-align:left;min-block-size:max(2.25rem,var(--target));
+}
+.sb-item i{font-size:1.125rem;flex:none}
+.sb-item:hover{background:var(--color-fill);color:var(--color-text)}
+.sb-item.active{background:var(--color-accent-800);color:var(--color-accent-100);font-weight:600}
+.sb-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+
+/* ── Barra superior ─────────────────────────────────────────────────── */
+.topbar{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:12px 28px;background:var(--color-material);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  box-shadow:0 1px 0 var(--color-divider);
+}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.pad{display:flex;flex-direction:column;gap:16px;padding:20px 28px 48px}
+.page-kicker{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--color-accent)}
+.page-lead{max-width:620px;color:var(--color-neutral-400);font-size:.8438rem;margin:0}
+
+/* ── Barra inferior (móvil) ─────────────────────────────────────────── */
+.bnav{
+  display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;justify-content:space-around;
+  padding:4px max(4px,env(safe-area-inset-right,0px))
+          calc(4px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));
+  background:var(--color-material);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  box-shadow:0 -1px 0 var(--color-divider);
+}
+.bnav button{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  padding:4px 2px;min-block-size:max(3.0625rem,var(--target));
+  border:0;background:none;cursor:pointer;font:inherit;font-size:.6875rem;font-weight:500;
+  color:var(--color-neutral-500);
+}
+.bnav button i{font-size:1.5rem}
+.bnav button.active{color:var(--color-accent)}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   6 · RESPONSIVE Y TRAMPAS DE iOS
+   Cada regla de aquí arregla un fallo concreto que se vio en un teléfono
+   de verdad. No quitar ninguna sin reproducir antes el problema.
+   ══════════════════════════════════════════════════════════════════════ */
+
+@media(max-width:1080px){
+  .sb{display:none!important}
+  .bnav{display:flex!important}
+  /* Hueco para que la barra inferior no tape el final del contenido */
+  .main{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+
+  .grid4,.grid3{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .grid2{grid-template-columns:minmax(0,1fr)!important}
+
+  /* Respetar la muesca y los bordes curvos en horizontal */
+  .pad,.topbar{
+    padding-left:max(16px,env(safe-area-inset-left,0px))!important;
+    padding-right:max(16px,env(safe-area-inset-right,0px))!important;
+  }
+
+  /* TRAMPA 1 — El desenfoque en barras fijas obliga a Safari a recomponer en
+     GPU en cada scroll y provoca tirones. Fondo opaco en móvil. */
+  .topbar,.bnav{
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+    background:var(--color-material-opaco)!important;
+  }
+
+  /* El aviso flotante caía sobre la barra inferior (≈60px) y tapaba sus botones */
+  .toast{bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+}
+
+@media(max-width:620px){
+  .grid4,.grid3,.grid2,.grid-auto{grid-template-columns:minmax(0,1fr)!important}
+  h1{font-size:1.75rem}
+  .topbar{padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:10px}
+}
+
+/* TRAMPA 2 — iOS hace zoom a toda la página al enfocar un campo con letra
+   menor de 16px, y al salir la deja desencuadrada. En pantallas táctiles los
+   campos van siempre a 16px (1rem). */
+@media (pointer:coarse){ .input{font-size:1rem} }
+
+/* TRAMPA 3 — Una tabla no cabe en un móvil: 572px dentro de un contenedor de
+   ~328px obliga a desplazarse lateralmente. Conviértela en tarjetas con
+   grid-areas. Marca las celdas con .td-<nombre> y esconde las prescindibles. */
+@media(max-width:720px){
+  .tbl-cards thead{display:none}
+  .tbl-cards tbody tr{
+    display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+    grid-template-areas:"desc amt act" "meta amt act";
+    gap:2px 10px;padding:11px 14px;align-items:center;
+  }
+  .tbl-cards td{display:block;padding:0;border:0}
+  .tbl-cards .td-desc{grid-area:desc;min-width:0}
+  .tbl-cards .td-meta{grid-area:meta;min-width:0;font-size:.6875rem;color:var(--color-neutral-500)}
+  .tbl-cards .td-amt{grid-area:amt;text-align:right;font-weight:600;font-size:.8438rem}
+  .tbl-cards .td-act{grid-area:act;display:flex;gap:2px}
+  .tbl-cards .td-act .btn-icon{width:32px;height:32px}
+  .tbl-cards .td-hide{display:none}
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   7 · ANIMACIONES
+   Solo transform y opacity: las compone la GPU. Nada de width/height/top,
+   que fuerzan cálculo de layout en cada fotograma — exactamente lo que
+   ponía lenta la app en iOS.
+   Todo queda anulado si el sistema pide menos movimiento.
+
+   ATENCIÓN: usan fill-mode "both", así que durante su retardo los elementos
+   están en opacity:0. Si por lo que sea la animación no llega a ejecutarse,
+   el contenido queda INVISIBLE. La función aplicarAnimacion() de
+   sistema-diseno.md §7 retira la clase a los 1600ms como red de seguridad.
+   No copies .anim-in sin copiar también esa función.
+   ══════════════════════════════════════════════════════════════════════ */
+@keyframes ui-rise {from{opacity:0;transform:translate3d(0,10px,0)} to{opacity:1;transform:none}}
+@keyframes ui-fade {from{opacity:0} to{opacity:1}}
+@keyframes ui-pop  {from{opacity:0;transform:scale(.96) translate3d(0,6px,0)} to{opacity:1;transform:none}}
+@keyframes ui-toast{from{opacity:0;transform:translate(-50%,14px)} to{opacity:1;transform:translate(-50%,0)}}
+@keyframes ui-grow {from{transform:scaleY(0)} to{transform:scaleY(1)}}
+@keyframes ui-sheet{from{transform:translate3d(0,100%,0)} to{transform:none}}
+
+@media (prefers-reduced-motion: no-preference){
+  /* Entrada escalonada de las secciones. Se aplica SOLO al navegar, nunca al
+     guardar: si cada guardado reanima la pantalla, la app parece inestable. */
+  .anim-in > *{animation:ui-rise 340ms cubic-bezier(.22,.61,.36,1) both}
+  .anim-in > *:nth-child(1){animation-delay:0ms}
+  .anim-in > *:nth-child(2){animation-delay:40ms}
+  .anim-in > *:nth-child(3){animation-delay:80ms}
+  .anim-in > *:nth-child(4){animation-delay:120ms}
+  .anim-in > *:nth-child(5){animation-delay:160ms}
+  .anim-in > *:nth-child(6){animation-delay:200ms}
+  .anim-in > *:nth-child(n+7){animation-delay:240ms}
+
+  /* Barras: crecen desde la base con scaleY, nunca animando height */
+  .anim-in .bar-grow{transform-origin:bottom;animation:ui-grow 520ms cubic-bezier(.22,.61,.36,1) both}
+
+  /* Diálogos y avisos: siempre animados, porque aparecen bajo demanda */
+  dialog.dialog[open]{animation:ui-pop 240ms cubic-bezier(.22,.61,.36,1) both}
+  dialog.dialog[open]::backdrop{animation:ui-fade 200ms ease-out both}
+  .toast{animation:ui-toast 240ms cubic-bezier(.22,.61,.36,1) both}
+
+  /* Realimentación al pulsar */
+  .btn:active:not(:disabled),.chip:active{transform:scale(.97)}
+  .stat{transition:transform 160ms ease,box-shadow 160ms ease}
+  .stat:hover{transform:translate3d(0,-2px,0)}
+  .sb-item,.bnav button{transition:background 140ms ease,color 140ms ease}
+}
+
+/* En móvil el diálogo sube como hoja, no aparece en el centro */
+@media (prefers-reduced-motion: no-preference) and (max-width:720px){
+  dialog.dialog[open]{animation:ui-sheet 320ms cubic-bezier(.32,.72,0,1) both}
+}

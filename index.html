@@ -28,7 +28,7 @@ try{var t=localStorage.getItem('gq_tema');if(t==='light'||t==='dark')document.do
 <!-- Solo la familia "regular": la variante "fill" cargaba otra fuente completa
      para un único icono (la estrella de favoritos). -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<title>Gastos GQ v2.11.2</title>
+<title>Gastos GQ v2.11.3</title>
 <style>
 /* ══════════════════════════════════════════════════════════════════════
    SISTEMA DE DISEÑO — basado en las Human Interface Guidelines de Apple
@@ -95,7 +95,11 @@ try{var t=localStorage.getItem('gq_tema');if(t==='light'||t==='dark')document.do
 
   /* Estados (verde/rojo/gris/naranja del sistema, versiones legibles) */
   --st-activo:light-dark(#1E7B34,#30D158);
-  --st-cerrado:light-dark(#D70015,#FF6961);
+  /* Rojo claro #B3000F y no el #D70015 de iOS: .btn-danger pinta este mismo
+     rojo SOBRE un tinte del 12 % de sí mismo, y con #D70015 ese caso se
+     quedaba en 4.3:1. Hay que medirlo sobre el fondo donde se usa de verdad,
+     no sobre blanco (donde daba 5.4:1 y parecía correcto). */
+  --st-cerrado:light-dark(#B3000F,#FF6961);
   --st-proximo:light-dark(#8E8E93,#8E8E93);
   --st-alerta:light-dark(#B25000,#FF9F0A);
   --st-ok-fill:light-dark(#34C759,#30D158);     /* interruptor encendido */
@@ -1119,6 +1123,9 @@ const BUDGET_WARN=80, BUDGET_ALERT=95;
 const ST_CERRADO='var(--st-cerrado)', ST_ACTIVO='var(--st-activo)', ST_PROXIMO='var(--st-proximo)';
 
 const CHANGELOG=[
+  { ver:'2.11.3', date:'2026-12-08', changes:[
+    'El rojo de los avisos se oscurece un punto en modo claro: el botón de eliminar pintaba texto rojo sobre un fondo rojo muy tenue y se quedaba justo por debajo del contraste mínimo legible',
+  ]},
   { ver:'2.11.2', date:'2026-12-07', changes:[
     'iPhone: la app empieza debajo de la hora; la fila de Quincenal/Mensual y el año ya no se ve borrosa.',
     'La franja de la hora toma el color de la barra superior.'

@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="text-scale" content="scale">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F9F9F9">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161618">
+<script>
+try{var t=localStorage.getItem('sd_tema');if(t==='light'||t==='dark')document.documentElement.style.colorScheme=t}catch(e){}
+</script>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="sistema-diseno.css">
+<title>Sistema de diseño</title>
+<style>
+  /* Solo para esta página de referencia, no forma parte del sistema */
+  .ref-wrap{max-width:980px;margin:0 auto;padding:24px 20px 72px;display:flex;flex-direction:column;gap:22px}
+  .ref-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:12px 20px;margin:0 -20px;background:var(--color-material);box-shadow:0 1px 0 var(--color-divider)}
+  .ref-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .ref-swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+  .ref-sw{border-radius:var(--radius-md);overflow:hidden;box-shadow:var(--shadow-sm);font-size:.6875rem}
+  .ref-sw i{display:block;height:46px}
+  .ref-sw b{display:block;padding:5px 7px;font-weight:500;background:var(--color-surface);color:var(--color-neutral-400)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8125em;
+    background:var(--color-fill);padding:.1em .4em;border-radius:5px}
+</style>
+</head>
+<body>
+<div class="ref-wrap">
+
+  <header class="ref-bar">
+    <strong style="font-family:var(--font-heading);font-size:1rem;margin-right:auto">Sistema de diseño</strong>
+    <div class="seg" id="seg-tema" role="group" aria-label="Apariencia">
+      <button class="seg-opt" data-t="auto"><i class="ph ph-circle-half"></i>Auto</button>
+      <button class="seg-opt" data-t="light"><i class="ph ph-sun"></i>Claro</button>
+      <button class="seg-opt" data-t="dark"><i class="ph ph-moon"></i>Oscuro</button>
+    </div>
+    <div class="ref-row" id="acentos"></div>
+  </header>
+
+  <div>
+    <div class="page-kicker">Referencia viva</div>
+    <h1>Componentes</h1>
+    <p class="page-lead">Cada pieza de <code>sistema-diseno.css</code>, en claro y en oscuro. Cambia el acento arriba: todo se recalcula desde seis variables.</p>
+  </div>
+
+  <!-- COLOR -->
+  <section class="card">
+    <h4>Superficies y estados</h4>
+    <div class="ref-swatches" id="sw-base" style="margin-top:12px"></div>
+    <h4 style="margin-top:18px">Grises · 100 es el de más contraste</h4>
+    <p style="font-size:.75rem;color:var(--color-neutral-500);margin:0 0 10px">100–500 aptos para texto · 600–900 decorativos</p>
+    <div class="ref-swatches" id="sw-grises"></div>
+    <h4 style="margin-top:18px">Acento</h4>
+    <div class="ref-swatches" id="sw-acento" style="margin-top:10px"></div>
+  </section>
+
+  <!-- TIPOGRAFÍA -->
+  <section class="card">
+    <h4>Tipografía</h4>
+    <div style="margin-top:10px">
+      <h1>Large Title 34</h1><h2>Title 28</h2><h3>Title 22</h3><h4>Title 20</h4><h5>Headline 17</h5>
+      <h6>Versalitas 13</h6>
+      <p>Texto corrido a 16px con interlineado 1.47. La escala va en <code>rem</code>, así que crece con el tamaño de texto del sistema.</p>
+      <p class="num" style="font-size:1.5rem;font-family:var(--font-heading);font-weight:600">$ 2.945.000 · 1.111.111</p>
+      <p style="font-size:.75rem;color:var(--color-neutral-500);margin:0">Cifras tabulares con <code>.num</code>: los dígitos no bailan al actualizarse.</p>
+    </div>
+  </section>
+
+  <!-- BOTONES -->
+  <section class="card">
+    <h4>Botones</h4>
+    <div class="ref-row" style="margin-top:12px">
+      <button class="btn btn-primary"><i class="ph ph-check"></i>Primario</button>
+      <button class="btn btn-secondary">Secundario</button>
+      <button class="btn">Simple</button>
+      <button class="btn btn-ghost">Fantasma</button>
+      <button class="btn btn-icon" aria-label="Más"><i class="ph ph-plus"></i></button>
+      <button class="btn btn-danger"><i class="ph ph-trash"></i>Eliminar</button>
+      <button class="btn btn-primary" disabled>Desactivado</button>
+    </div>
+  </section>
+
+  <!-- FORMULARIOS -->
+  <section class="card">
+    <h4>Formularios</h4>
+    <div class="grid3" style="margin-top:12px">
+      <div class="field"><label for="f1">Texto</label><input class="input" id="f1" placeholder="Escribe aquí"></div>
+      <div class="field"><label for="f2">Desplegable</label>
+        <select class="input" id="f2"><option>Mercado</option><option>Transporte</option></select></div>
+      <div class="field"><label for="f3">Requerido</label><input class="input" id="f3" required placeholder="Sal del campo vacío"></div>
+    </div>
+    <div class="ref-row" style="margin-top:14px">
+      <button class="switch" id="sw1" role="switch" aria-checked="true" aria-label="Activado"></button>
+      <span style="font-size:.8125rem;color:var(--color-neutral-400)">Interruptor 51×31, medidas de iOS</span>
+    </div>
+  </section>
+
+  <!-- SEGMENTADO, ETIQUETAS, PASTILLAS -->
+  <section class="card">
+    <h4>Segmentado, etiquetas y pastillas</h4>
+    <div class="ref-row" style="margin-top:12px">
+      <div class="seg" id="seg-demo" role="group">
+        <button class="seg-opt on">Quincenal</button><button class="seg-opt">Mensual</button>
+      </div>
+    </div>
+    <div class="ref-row" style="margin-top:12px">
+      <span class="tag tag-accent">Acento</span>
+      <span class="tag tag-neutral">Neutra</span>
+      <span class="tag tag-outline">Contorno</span>
+      <span class="dot" style="background:var(--st-ok)"></span><span style="font-size:.75rem;color:var(--color-neutral-500)">Al día</span>
+      <span class="dot" style="background:var(--st-error)"></span><span style="font-size:.75rem;color:var(--color-neutral-500)">Vencido</span>
+    </div>
+    <div class="ref-row" style="margin-top:12px">
+      <button class="chip on"><i class="ph ph-star"></i>Favorito</button>
+      <button class="chip">Mercado</button>
+      <button class="chip">Transporte</button>
+      <button class="chip chip-add"><i class="ph ph-plus"></i>Añadir</button>
+    </div>
+  </section>
+
+  <!-- CIFRAS -->
+  <section>
+    <div class="grid4">
+      <div class="stat"><div class="stat-lbl"><i class="ph ph-wallet"></i>Saldo</div><div class="stat-val num">$ 2.945.000</div></div>
+      <div class="stat"><div class="stat-lbl"><i class="ph ph-trend-down"></i>Gastado</div><div class="stat-val num">$ 550.000</div></div>
+      <div class="stat"><div class="stat-lbl"><i class="ph ph-piggy-bank"></i>Ahorro</div><div class="stat-val num">$ 340.000</div></div>
+      <div class="stat"><div class="stat-lbl"><i class="ph ph-receipt"></i>Movs.</div><div class="stat-val num">17</div></div>
+    </div>
+  </section>
+
+  <!-- CONTENEDORES -->
+  <section class="card">
+    <h4>Avisos y filas</h4>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+      <div class="banner"><i class="ph ph-info"></i>Banner tintado con el acento.</div>
+      <div class="note">Nota con filo de acento, para una explicación al margen.</div>
+      <div class="action-row">
+        <div><div style="font-size:.8438rem">Fila de acción</div>
+          <div style="font-size:.75rem;color:var(--color-neutral-500);margin-top:3px">Texto a la izquierda, botón a la derecha</div></div>
+        <button class="btn btn-secondary" style="flex:none">Abrir</button>
+      </div>
+      <div class="row-mini"><span>Fila compacta</span><span class="num">$ 45.000</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:62%;background:var(--color-accent)"></div></div>
+    </div>
+  </section>
+
+  <!-- TABLA -->
+  <section class="card-flush">
+    <div style="padding:16px 18px 0"><h4>Tabla · estrecha la ventana para verla como tarjetas</h4></div>
+    <table class="table tbl-cards" style="margin-top:10px">
+      <thead><tr><th>Descripción</th><th>Categoría</th><th style="text-align:right">Valor</th><th></th></tr></thead>
+      <tbody>
+        <tr><td class="td-desc">Mercado de la semana</td><td class="td-meta">Mercado</td>
+            <td class="td-amt num" style="text-align:right">−$ 210.000</td>
+            <td class="td-act" style="text-align:right"><button class="btn btn-icon" aria-label="Editar"><i class="ph ph-pencil-simple"></i></button></td></tr>
+        <tr><td class="td-desc">Transporte</td><td class="td-meta">Transporte</td>
+            <td class="td-amt num" style="text-align:right">−$ 38.500</td>
+            <td class="td-act" style="text-align:right"><button class="btn btn-icon" aria-label="Editar"><i class="ph ph-pencil-simple"></i></button></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- DIÁLOGO Y TOAST -->
+  <section class="card">
+    <h4>Diálogo y aviso</h4>
+    <div class="ref-row" style="margin-top:12px">
+      <button class="btn btn-primary" id="b-dlg">Abrir diálogo</button>
+      <button class="btn btn-secondary" id="b-toast">Mostrar aviso</button>
+    </div>
+    <p style="font-size:.75rem;color:var(--color-neutral-500);margin:10px 0 0">
+      En móvil el diálogo sube como hoja inferior, con asa. El aviso es <code>popover</code>: se ve incluso sobre el diálogo.</p>
+  </section>
+
+  <section class="empty">Estado vacío</section>
+</div>
+
+<dialog class="dialog" id="dlg" style="--dlg-w:30rem">
+  <h3 class="dialog-title">Eliminar movimiento</h3>
+  <p class="dialog-body">Esta acción no se puede deshacer. El movimiento desaparecerá del período y del resumen anual.</p>
+  <div class="dialog-actions">
+    <button class="btn" id="dlg-no">Cancelar</button>
+    <button class="btn btn-danger" id="dlg-si">Eliminar</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" popover="manual"></div>
+
+<script>
+const ACCENTS=[
+  {id:'indigo', label:'Índigo', l:'#4F4CD1',d:'#7D7AFF',fd:'#625FC7',ond:'#FFFFFF'},
+  {id:'azul',   label:'Azul',   l:'#0062CC',d:'#0A84FF',fd:'#0867C7',ond:'#FFFFFF'},
+  {id:'morado', label:'Morado', l:'#8E3FB8',d:'#BF5AF2',fd:'#9546BD',ond:'#FFFFFF'},
+  {id:'rosa',   label:'Rosa',   l:'#C9184A',d:'#FF375F',fd:'#C72B4A',ond:'#FFFFFF'},
+  {id:'naranja',label:'Naranja',l:'#B35400',d:'#FF9F0A',fd:'#FF9F0A',ond:'#000000'},
+  {id:'verde',  label:'Verde',  l:'#1E7B34',d:'#30D158',fd:'#30D158',ond:'#000000'},
+];
+function applyAccent(id){
+  const a=ACCENTS.find(x=>x.id===id)||ACCENTS[0], s=document.documentElement.style;
+  s.setProperty('--tint-l',a.l); s.setProperty('--tint-d',a.d);
+  s.setProperty('--tint-fill-l',a.l); s.setProperty('--tint-fill-d',a.fd);
+  s.setProperty('--on-tint-l','#FFFFFF'); s.setProperty('--on-tint-d',a.ond);
+  try{localStorage.setItem('sd_acento',a.id)}catch(e){}
+  return a.id;
+}
+function aplicarTema(t){
+  const forzado=t==='light'||t==='dark';
+  document.documentElement.style.colorScheme=forzado?t:'';
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{
+    const claro=(m.getAttribute('media')||'').includes('light');
+    m.setAttribute('content',forzado?(t==='dark'?'#161618':'#F9F9F9'):(claro?'#F9F9F9':'#161618'));
+  });
+  try{localStorage.setItem('sd_tema',t)}catch(e){}
+  document.querySelectorAll('#seg-tema .seg-opt').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+}
+
+// Muestrarios
+const sw=(v,n)=>`<div class="ref-sw"><i style="background:${v}"></i><b>${n}</b></div>`;
+document.getElementById('sw-base').innerHTML=
+  ['bg','surface','surface-2','sidebar','fill','fill-strong','divider']
+    .map(k=>sw(`var(--color-${k})`,k)).join('')
+  + ['ok','error','idle','warn'].map(k=>sw(`var(--st-${k})`,'st-'+k)).join('');
+document.getElementById('sw-grises').innerHTML=
+  [100,200,300,400,500,600,700,800,900].map(n=>sw(`var(--color-neutral-${n})`,n)).join('');
+document.getElementById('sw-acento').innerHTML=
+  sw('var(--color-accent)','accent')+sw('var(--color-accent-fill)','accent-fill')
+  + [100,200,300,700,800,900].map(n=>sw(`var(--color-accent-${n})`,'accent-'+n)).join('');
+
+// Selector de acento
+document.getElementById('acentos').innerHTML=ACCENTS.map(a=>
+  `<button class="btn btn-icon" data-a="${a.id}" title="${a.label}" aria-label="${a.label}"
+     style="background:light-dark(${a.l},${a.d})"></button>`).join('');
+document.getElementById('acentos').onclick=e=>{
+  const b=e.target.closest('[data-a]'); if(b) applyAccent(b.dataset.a);
+};
+document.getElementById('seg-tema').onclick=e=>{
+  const b=e.target.closest('[data-t]'); if(b) aplicarTema(b.dataset.t);
+};
+document.getElementById('seg-demo').onclick=e=>{
+  const b=e.target.closest('.seg-opt'); if(!b)return;
+  [...b.parentElement.children].forEach(x=>x.classList.toggle('on',x===b));
+};
+document.getElementById('sw1').onclick=e=>{
+  const on=e.currentTarget.getAttribute('aria-checked')==='true';
+  e.currentTarget.setAttribute('aria-checked',String(!on));
+};
+
+// Diálogo y aviso
+const dlg=document.getElementById('dlg');
+document.getElementById('b-dlg').onclick=()=>dlg.showModal();
+document.getElementById('dlg-no').onclick=()=>dlg.close();
+document.getElementById('dlg-si').onclick=()=>{dlg.close();toast('Movimiento eliminado',()=>toast('Restaurado'));};
+let _t=null;
+function toast(msg,deshacer){
+  const el=document.getElementById('toast');
+  el.innerHTML=`<span>${msg}</span>`+(deshacer?`<button class="btn btn-ghost" id="tu">Deshacer</button>`:'');
+  if(deshacer) el.querySelector('#tu').onclick=()=>{el.hidePopover();deshacer();};
+  el.showPopover(); clearTimeout(_t);
+  _t=setTimeout(()=>el.hidePopover(),deshacer?7000:3200);
+}
+document.getElementById('b-toast').onclick=()=>toast('Cambios guardados',()=>toast('Deshecho'));
+
+// Estado inicial
+let ta='auto'; try{ta=localStorage.getItem('sd_tema')||'auto'}catch(e){}
+aplicarTema(ta);
+let ac='indigo'; try{ac=localStorage.getItem('sd_acento')||'indigo'}catch(e){}
+applyAccent(ac);
+</script>
+</body>
+</html>
